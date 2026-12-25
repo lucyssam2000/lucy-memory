@@ -26,7 +26,7 @@
   button,input,textarea{font:inherit}
   button{cursor:pointer}
   button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ff8fb8;outline-offset:2px}
-  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 64px}
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 100px}
 
   /* ---------- hero ---------- */
   .hero{text-align:center;padding:18px 8px 8px;position:relative}
@@ -72,9 +72,6 @@
   .drop strong{font-weight:800;font-size:23px;letter-spacing:-.01em;color:#e7548c}
   .drop small{font-size:15px;color:#a87b8a;line-height:1.5;text-align:center}
   .drop small b{color:#e7548c;font-weight:800}
-  .draft-status{text-align:center;font-size:14px;font-weight:600;color:#a87b8a;
-    margin:12px 4px 0;line-height:1.5}
-  .draft-status.warn{color:#d63d72}
   .add-progress{display:none;margin-top:16px}
   .add-progress.show{display:block}
   .add-progress .track{height:22px;border-radius:999px;background:#ffe9f2;border:3px solid #ffd3e2;overflow:hidden}
@@ -260,6 +257,20 @@
     padding:14px 26px;font-size:16px;font-weight:600;z-index:100;opacity:0;
     transition:transform .3s,opacity .3s;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
   .toast.show{transform:translate(-50%,0);opacity:1}
+  /* undo: floats bottom-right whenever there is a last action to
+     take back, so it is reachable from whichever step the work is in */
+  .undo-btn{position:fixed;right:16px;z-index:85;
+    bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:inline-flex;align-items:center;gap:7px;max-width:min(92vw,440px);
+    background:#fff;border:3px solid #ffb3cd;color:#c24d7c;border-radius:999px;
+    padding:11px 18px;min-height:50px;font-size:15.5px;font-weight:800;
+    box-shadow:0 6px 0 rgba(255,143,184,.55),0 14px 28px rgba(140,60,95,.22)}
+  .undo-btn[hidden]{display:none}
+  .undo-btn svg{flex:none}
+  .undo-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .undo-btn:active{transform:translateY(3px);
+    box-shadow:0 3px 0 rgba(255,143,184,.55),0 10px 20px rgba(140,60,95,.20)}
+  body.making .undo-btn{display:none}
   .foot{text-align:center;color:#c09aa6;font-size:14px;margin-top:34px;line-height:1.7}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .big-btn[hidden]{display:none}
@@ -402,7 +413,7 @@
   /* ---------- phone compact: smaller type & buttons, less scrolling ----------
      Phone widths only; the desktop layout above is untouched. */
   @media(max-width:640px){
-    .wrap{padding:8px 10px 40px}
+    .wrap{padding:8px 10px 88px}
     .hero{padding:4px 0 0}
     .hero .badge{font-size:12px;padding:4px 12px}
     .hero h1{font-size:clamp(30px,9vw,38px);margin:8px 0 4px}
@@ -518,6 +529,8 @@
     .modal .mbtns{gap:8px;margin-top:10px}
     .modal .mbtns .big-btn{font-size:15px;padding:10px 6px;min-height:48px}
     .toast{font-size:14px;padding:11px 16px}
+    .undo-btn{right:12px;font-size:14.5px;padding:10px 15px;min-height:46px;
+      bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     .foot{font-size:12px;margin-top:22px}
     input[type="range"]::-webkit-slider-thumb{width:24px;height:24px;border-width:3px;margin-top:-7px}
     input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-width:3px}
@@ -558,7 +571,6 @@
       <small><b>300장</b>까지 한 번에 넣어도 돼요</small>
     </button>
     <input class="sr-only" type="file" id="photoInput" accept="image/*,video/*" multiple aria-label="사진·동영상 파일 고르기">
-    <p class="draft-status" id="draftStatus" role="status">지난 작업이 있으면 불러오는 중…</p>
 
     <div class="add-progress" id="addProgress" role="status">
       <div class="track"><div class="fill" id="addFill"></div></div>
@@ -748,6 +760,11 @@
   </div>
 </div>
 
+<button type="button" class="undo-btn" id="undoBtn" hidden>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 017 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+  <span id="undoLabel">되돌리기</span>
+</button>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -804,6 +821,209 @@ function fmtClock(s){
   return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
 }
 
+/* ============================================================
+   되돌리기 — take back the last action
+   Every change to the work (adding or deleting scenes, reordering,
+   captions, title/ending words, theme, options, music, position &
+   size tweaks, and even "새 동영상 만들기") first captures a
+   snapshot of the whole work; the floating 되돌리기 button then
+   restores it, one action at a time. Snapshots only hold references
+   to the photo/clip blobs, so even 300 scenes stay light, and a
+   deleted scene's blob is kept here until its undo step ages out —
+   that is what lets a delete (or a fresh start) be undone for real,
+   auto-save included.
+============================================================ */
+var undoStack=[];
+var pendingMusicPick=null;
+var undoTextPending=null;
+var undoVolPending=null, undoVolTimer=null;
+var undoWheelPending=null, undoWheelTimer=null;
+var undoEditPending=null;
+var musicFileIds=(typeof WeakMap!=="undefined")?new WeakMap():null;
+function musicFileToken(f){
+  if(!f)return 0;
+  if(!musicFileIds)return f.name||1;
+  if(!musicFileIds.has(f))musicFileIds.set(f,++uid);
+  return musicFileIds.get(f);
+}
+function captureUndoSnapshot(){
+  return {
+    title:$("titleInput").value, ending:$("endingInput").value,
+    themeId:state.theme.id, sec:state.sec, secTouched:state.secTouched,
+    ratio:state.ratio, fit:state.fit,
+    music:state.music, musicFile:state.musicFile||null,
+    musicFileToken:musicFileToken(state.musicFile),
+    clipAudio:state.clipAudio, musicVol:state.musicVol,
+    quality:state.quality, qualityTouched:state.qualityTouched,
+    videoCap:state.videoCap, editId:state.editId,
+    previewMode:state.previewMode,
+    items:state.items.map(function(it){
+      return {id:it.id,kind:it.kind,caption:it.caption||"",name:it.name||"",
+        origSize:it.origSize||0,optSize:it.optSize||0,
+        duration:it.duration||0,
+        tf:it.tf?JSON.parse(JSON.stringify(it.tf)):null,
+        blob:it.blob||null,thumbBlob:it.thumbBlob||null};
+    })
+  };
+}
+/* editId / previewMode are just where the eye is resting, not work —
+   leaving them out keeps no-op taps from creating undo steps */
+function undoSnapshotKey(snap){
+  return JSON.stringify({
+    title:snap.title,ending:snap.ending,themeId:snap.themeId,
+    sec:snap.sec,secTouched:snap.secTouched,ratio:snap.ratio,fit:snap.fit,
+    music:snap.music,musicFileToken:snap.musicFileToken,
+    clipAudio:snap.clipAudio,musicVol:snap.musicVol,
+    quality:snap.quality,qualityTouched:snap.qualityTouched,
+    videoCap:snap.videoCap,
+    items:snap.items.map(function(m){
+      return [m.id,m.kind,m.caption,m.duration,m.tf];
+    })
+  });
+}
+function updateUndoBtn(){
+  var btn=$("undoBtn"); if(!btn)return;
+  var top=undoStack[undoStack.length-1];
+  btn.hidden=!top;
+  if(top)$("undoLabel").textContent=top.label+" 되돌리기";
+}
+/* call after a change, with the snapshot taken just before it;
+   unchanged work records nothing */
+function recordUndo(label,before){
+  if(!before||draftRestoring)return false;
+  if(label!=="음악 파일 바꾸기")pendingMusicPick=null;
+  if(undoSnapshotKey(before)===undoSnapshotKey(captureUndoSnapshot()))return false;
+  undoStack.push({label:label,snap:before});
+  if(undoStack.length>40)undoStack.shift();
+  updateUndoBtn();
+  return true;
+}
+function clearUndoPendings(){
+  undoTextPending=null; pendingMusicPick=null; undoEditPending=null;
+  undoVolPending=null; clearTimeout(undoVolTimer);
+  undoWheelPending=null; clearTimeout(undoWheelTimer);
+}
+/* typing is one action per sitting: snapshot when the box is entered,
+   record on the first keystroke that actually changes the words */
+function armTextUndo(el,kind){
+  undoTextPending={el:el,kind:kind,snap:captureUndoSnapshot(),pushed:false};
+}
+function noteTextUndo(el){
+  var p=undoTextPending;
+  if(!p||p.el!==el||p.pushed)return;
+  if(el.value!==p.snap[p.kind])
+    p.pushed=recordUndo(p.kind==="ending"?"마지막 인사 글자":"제목 글자",p.snap);
+}
+function disarmTextUndo(el){
+  if(undoTextPending&&undoTextPending.el===el)undoTextPending=null;
+}
+/* a drag / pinch / corner pull is one action, recorded when it ends */
+function beginTransformUndo(){
+  if(!undoEditPending)undoEditPending=captureUndoSnapshot();
+}
+function finishTransformUndo(){
+  if(!undoEditPending)return;
+  var before=undoEditPending; undoEditPending=null;
+  recordUndo("위치·크기 조정",before);
+}
+function applyUndo(){
+  if(state.making){toast("영상을 저장하는 중이에요. 끝나면 눌러주세요");return}
+  if(state.adding){toast("사진을 넣는 중이에요. 끝나면 눌러주세요");return}
+  var entry=undoStack.pop();
+  if(!entry){updateUndoBtn();return}
+  updateUndoBtn();
+  clearUndoPendings();
+  if(state.playing)stopPreview();
+  stopListen(); closeTextEdit(); closeCaption();
+  var snap=entry.snap;
+  var currentIds={}, restoredIds={};
+  state.items.forEach(function(it){currentIds[String(it.id)]=true});
+  snap.items.forEach(function(m){restoredIds[String(m.id)]=true});
+  state.items.forEach(function(it){
+    URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
+    if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
+    if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
+  });
+  if(state.musicFileURL)URL.revokeObjectURL(state.musicFileURL);
+  var prevMusicFile=state.musicFile;
+  state.items=snap.items.map(function(m){
+    var url=URL.createObjectURL(m.blob);
+    var thumbUrl=URL.createObjectURL(m.thumbBlob||m.blob);
+    var thumbImg=new Image();
+    thumbImg.onload=function(){drawStatic()};
+    thumbImg.src=thumbUrl;
+    var it={id:m.id,kind:m.kind,url:url,thumbUrl:thumbUrl,thumbImg:thumbImg,
+      blob:m.blob,thumbBlob:m.thumbBlob,
+      caption:m.caption||"",name:m.name||"",
+      origSize:m.origSize||0,optSize:m.optSize||0,
+      tf:m.tf||undefined};
+    if(m.kind==="video"){it.videoEl=null;it.duration=m.duration||0;}
+    else{it.img=null;it.imgReady=false;}
+    return it;
+  });
+  $("titleInput").value=snap.title;
+  $("endingInput").value=snap.ending;
+  THEMES.forEach(function(th,i){
+    if(th.id===snap.themeId){
+      state.theme=th;
+      Array.prototype.forEach.call(themesBox.children,function(c,j){
+        c.setAttribute("aria-pressed",j===i?"true":"false");
+      });
+    }
+  });
+  state.sec=snap.sec; state.secTouched=snap.secTouched;
+  state.ratio=snap.ratio; state.fit=snap.fit;
+  state.music=snap.music;
+  state.musicFile=snap.musicFile; state.musicBuffer=null;
+  state.musicFileURL=state.musicFile?URL.createObjectURL(state.musicFile):null;
+  state.clipAudio=snap.clipAudio; state.musicVol=snap.musicVol;
+  state.quality=snap.quality; state.qualityTouched=snap.qualityTouched;
+  state.videoCap=snap.videoCap;
+  state.editId=restoredIds[String(snap.editId)]?snap.editId
+    :(state.items.length?state.items[0].id:null);
+  state.previewMode=snap.previewMode==="ending"?"ending"
+    :(snap.previewMode==="edit"&&state.items.length)?"edit":"title";
+  setChips("secChips","data-sec",state.sec);
+  setChips("ratioChips","data-ratio",state.ratio);
+  setChips("fitChips","data-fit",state.fit);
+  setChips("qualityChips","data-quality",state.quality);
+  setChips("capChips","data-cap",state.videoCap);
+  setChips("clipChips","data-clip",state.clipAudio);
+  $("musicVolRange").value=state.musicVol;
+  $("musicVolVal").textContent=state.musicVol+"%";
+  buildMusicList();
+  $("musicFileBox").classList.toggle("show",state.music==="file");
+  $("musicName").textContent=state.musicFile
+    ?"♪ "+(state.musicFile.name||"내 음악 파일"):"아직 고른 음악이 없어요";
+  resizeCanvas(); renderGrid(); updateSummary(); drawStatic();
+  ensureFonts().then(drawStatic);
+  /* bring the auto-save along: scenes that came back get their files
+     written again, scenes the undo removed are dropped */
+  var gone=Object.keys(currentIds).filter(function(id){return !restoredIds[id]});
+  if(gone.length)deleteDraftFiles(gone);
+  state.items.forEach(function(it){
+    if(!currentIds[String(it.id)])persistItemFiles(it);
+  });
+  if(state.musicFile&&state.musicFile!==prevMusicFile){
+    queueDraftFileOp(function(){
+      return idbPut("files","music",{blob:state.musicFile});
+    }).catch(draftFail);
+  }else if(!state.musicFile&&prevMusicFile){
+    deleteDraftFiles(["music"]);
+  }
+  saveDraftMeta();
+  toast("되돌렸어요 · "+entry.label);
+}
+$("undoBtn").addEventListener("click",applyUndo);
+document.addEventListener("keydown",function(e){
+  if(!(e.ctrlKey||e.metaKey)||e.shiftKey)return;
+  if((e.key||"").toLowerCase()!=="z")return;
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+  e.preventDefault();
+  applyUndo();
+});
+
 
 /* ============================================================
    Auto-save draft (this device only)
@@ -821,13 +1041,7 @@ var draftDBPromise=null, draftRestoring=true, draftAbandoned=false;
 var draftSaveTimer=null, draftScrollTimer=null;
 var draftSaveChain=Promise.resolve(), draftReadyPromise=null;
 var draftWarned=false;
-function draftStatus(msg,warn){
-  var el=$("draftStatus"); if(!el)return;
-  el.textContent=msg;
-  el.classList.toggle("warn",!!warn);
-}
 function draftFail(){
-  draftStatus("자동 저장이 안 됐어요 · 기기 저장 공간을 확인해 주세요",true);
   if(!draftWarned){
     draftWarned=true;
     toast("자동 저장이 안 됐어요. 기기 저장 공간을 확인해 주세요",4500);
@@ -922,13 +1136,9 @@ function draftSnapshot(){
     })
   };
 }
-function saveDraftMeta(quiet){
+function saveDraftMeta(){
   if(draftRestoring||draftAbandoned)return Promise.resolve();
-  var snap=draftSnapshot();
-  if(!quiet)draftStatus("자동 저장 중…");
-  draftSaveChain=idbPut("meta","current",snap).then(function(){
-    draftStatus("자동 저장됐어요 · 잠깐 나갔다 와도 그대로예요");
-  }).catch(draftFail);
+  draftSaveChain=idbPut("meta","current",draftSnapshot()).catch(draftFail);
   return draftSaveChain;
 }
 function scheduleDraftSave(delay){
@@ -941,17 +1151,27 @@ function flushDraftSave(){
   clearTimeout(draftSaveTimer);
   return saveDraftMeta(true);
 }
+var draftFileChain=Promise.resolve();
+function queueDraftFileOp(op){
+  var run=function(){return op()};
+  draftFileChain=draftFileChain.then(run,run);
+  return draftFileChain;
+}
 function persistItemFiles(it){
   if(draftAbandoned)return Promise.resolve(true);
   if(!it.blob)return Promise.resolve(false);
-  return idbPut("files",String(it.id),
-    {blob:it.blob,thumbBlob:it.thumbBlob||null})
-    .then(function(){return true})
+  return queueDraftFileOp(function(){
+    return idbPut("files",String(it.id),
+      {blob:it.blob,thumbBlob:it.thumbBlob||null});
+  }).then(function(){return true})
     .catch(function(){draftFail();return false});
 }
 function deleteDraftFiles(ids){
-  ids.forEach(function(id){
-    idbDelete("files",String(id)).catch(function(){});
+  if(!ids.length)return Promise.resolve();
+  return queueDraftFileOp(function(){
+    return Promise.all(ids.map(function(id){
+      return idbDelete("files",String(id)).catch(function(){});
+    }));
   });
 }
 /* the moment the app is left, whatever is pending is written now */
@@ -972,7 +1192,6 @@ function restoreDraft(){
     if(timedOut){draftAbandoned=true;return}
     if(!meta||!meta.items){
       draftRestoring=false;
-      draftStatus("작업은 이 기기에 자동 저장돼요 · 잠깐 나갔다 와도 그대로예요");
       return;
     }
     var files=await idbAllFiles();
@@ -1061,7 +1280,6 @@ function restoreDraft(){
     });
 
     if(items.length||meta.title||meta.ending){
-      draftStatus("자동 저장됐어요 · 잠깐 나갔다 와도 그대로예요");
       toast("지난 작업을 그대로 불러왔어요");
       /* stepped out for a moment? land back where the work was */
       if(meta.scrollY>0&&Date.now()-(meta.savedAt||0)<2*60*60*1000){
@@ -1070,21 +1288,19 @@ function restoreDraft(){
           catch(e){window.scrollTo(0,meta.scrollY)}
         });
       }
-    }else{
-      draftStatus("작업은 이 기기에 자동 저장돼요 · 잠깐 나갔다 와도 그대로예요");
     }
   })();
   return Promise.race([work,new Promise(function(res){
     setTimeout(function(){
       if(draftRestoring){
         timedOut=true; draftRestoring=false;
-        draftStatus("지난 작업을 불러오지 못했어요 · 새로 시작할 수 있어요",true);
+        toast("지난 작업을 불러오지 못했어요. 새로 시작할 수 있어요",4500);
       }
       res();
     },6000);
   })]).catch(function(){
     draftRestoring=false;
-    draftStatus("이 브라우저에서는 자동 저장이 안 돼요",true);
+    toast("이 브라우저에서는 자동 저장이 안 돼요",4500);
   });
 }
 
@@ -1164,10 +1380,12 @@ THEMES.forEach(function(th,i){
   b.type="button"; b.className="theme"; b.setAttribute("aria-pressed", i===0?"true":"false");
   b.innerHTML='<canvas class="swatch" data-theme="'+th.id+'" aria-hidden="true"></canvas><span class="name">'+th.name+'</span>';
   b.addEventListener("click",function(){
+    var before=captureUndoSnapshot();
     state.theme=th;
     Array.prototype.forEach.call(themesBox.children,function(c){c.setAttribute("aria-pressed","false")});
     b.setAttribute("aria-pressed","true");
     drawStatic(); scheduleDraftSave();
+    recordUndo("테마 바꾸기",before);
   });
   themesBox.appendChild(b);
 });
@@ -1194,47 +1412,62 @@ window.addEventListener("resize",function(){
   clearTimeout(swatchResizeTimer);
   swatchResizeTimer=setTimeout(paintThemeSwatches,180);
 });
-function chipGroup(id,attr,fn){
+function chipGroup(id,attr,label,fn){
   var box=$(id);
   box.addEventListener("click",function(e){
     var b=e.target.closest(".chip"); if(!b) return;
+    var before=captureUndoSnapshot();
     Array.prototype.forEach.call(box.children,function(c){c.setAttribute("aria-pressed","false")});
     b.setAttribute("aria-pressed","true");
     fn(b.getAttribute(attr));
     scheduleDraftSave();
+    recordUndo(label,before);
   });
 }
-chipGroup("secChips","data-sec",function(v){
+chipGroup("secChips","data-sec","사진 시간 바꾸기",function(v){
   state.sec=parseInt(v,10); state.secTouched=true;
   autoDefaults(); updateSummary(); drawStatic();
 });
-chipGroup("ratioChips","data-ratio",function(v){
+chipGroup("ratioChips","data-ratio","화면 모양 바꾸기",function(v){
   state.ratio=v;autoDefaults();resizeCanvas();drawStatic();updateSummary();updateEditUI();
 });
-chipGroup("fitChips","data-fit",function(v){
+chipGroup("fitChips","data-fit","사진 보이기 바꾸기",function(v){
   state.fit=v;
   if(state.items.length)state.previewMode="edit";
   drawStatic();updateEditUI();
 });
-chipGroup("qualityChips","data-quality",function(v){
+chipGroup("qualityChips","data-quality","화질 바꾸기",function(v){
   state.quality=v; state.qualityTouched=true; updateSummary();
 });
-chipGroup("capChips","data-cap",function(v){
+chipGroup("capChips","data-cap","동영상 길이 바꾸기",function(v){
   state.videoCap=parseInt(v,10); autoDefaults(); updateSummary(); drawStatic();
 });
-chipGroup("clipChips","data-clip",function(v){
+chipGroup("clipChips","data-clip","동영상 소리 바꾸기",function(v){
   state.clipAudio=v;
 });
 $("musicVolRange").addEventListener("input",function(){
+  if(!undoVolPending)
+    undoVolPending={snap:captureUndoSnapshot(),pushed:false};
   state.musicVol=parseInt(this.value,10);
+  if(!undoVolPending.pushed&&state.musicVol!==undoVolPending.snap.musicVol)
+    undoVolPending.pushed=recordUndo("음악 크기 바꾸기",undoVolPending.snap);
+  clearTimeout(undoVolTimer);
+  undoVolTimer=setTimeout(function(){undoVolPending=null},900);
   $("musicVolVal").textContent=state.musicVol+"%";
   var v=state.musicVol/100;
   if(typeof listen!=="undefined"&&listen.handle&&listen.handle.setLevel)listen.handle.setLevel(v);
   if(typeof audioSession!=="undefined"&&audioSession&&audioSession.setLevel)audioSession.setLevel(v);
   scheduleDraftSave(700);
 });
-$("titleInput").addEventListener("input",function(){state.previewMode="title";drawStatic();updateEditUI();refreshFontsSoon();scheduleDraftSave(700)});
-$("endingInput").addEventListener("input",function(){state.previewMode="ending";drawStatic();updateEditUI();refreshFontsSoon();scheduleDraftSave(700)});
+$("musicVolRange").addEventListener("change",function(){
+  clearTimeout(undoVolTimer); undoVolPending=null;
+});
+$("titleInput").addEventListener("focus",function(){armTextUndo(this,"title")});
+$("titleInput").addEventListener("blur",function(){disarmTextUndo(this)});
+$("titleInput").addEventListener("input",function(){noteTextUndo(this);state.previewMode="title";drawStatic();updateEditUI();refreshFontsSoon();scheduleDraftSave(700)});
+$("endingInput").addEventListener("focus",function(){armTextUndo(this,"ending")});
+$("endingInput").addEventListener("blur",function(){disarmTextUndo(this)});
+$("endingInput").addEventListener("input",function(){noteTextUndo(this);state.previewMode="ending";drawStatic();updateEditUI();refreshFontsSoon();scheduleDraftSave(700)});
 function titleText(){return $("titleInput").value.trim()||"우리들의 추억"}
 function endingText(){return $("endingInput").value.trim()||"함께해서 행복했어요"}
 /* Load every glyph the canvas will draw (title, ending, captions)
@@ -1392,6 +1625,7 @@ async function addFiles(fileList){
   if(!files.length){toast("사진이나 동영상 파일을 골라주세요");return}
   if(state.making){toast("영상을 저장하는 중이에요. 끝나고 넣어주세요");return}
   if(state.adding){toast("지금 넣는 중이에요. 잠깐만 기다려주세요");return}
+  var beforeAdd=captureUndoSnapshot();
   state.adding=true;
   var box=$("addProgress"); box.classList.add("show");
   var added=0, failed=0, origSum=0, optSum=0, unsaved=0;
@@ -1420,6 +1654,7 @@ async function addFiles(fileList){
   renderGrid();
   var notes=autoDefaults();
   updateSummary(); drawStatic();
+  if(added)recordUndo("사진·동영상 넣기",beforeAdd);
   saveDraftMeta();
   if(navigator.storage&&navigator.storage.persist)
     navigator.storage.persist().catch(function(){});
@@ -1473,6 +1708,7 @@ function itemById(id){
 function removeItem(id){
   var idx=state.items.findIndex(function(x){return x.id===id});
   if(idx<0)return;
+  var before=captureUndoSnapshot();
   var it=state.items[idx];
   URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
   if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
@@ -1487,6 +1723,7 @@ function removeItem(id){
   if(el)el.remove();
   $("photoArea").hidden=state.items.length===0;
   refreshBadges(); autoDefaults(); updateSummary(); drawStatic();
+  recordUndo(it.kind==="video"?"동영상 지우기":"사진 지우기",before);
   saveDraftMeta(); deleteDraftFiles([id]);
 }
 /* ---- 새 동영상 만들기 ----
@@ -1505,6 +1742,7 @@ function(btn){
   });
 });
 function startNewVideo(){
+  var before=captureUndoSnapshot();
   if(state.playing)stopPreview();
   stopListen(); closeTextEdit();
   $("capModal").classList.remove("show");
@@ -1540,6 +1778,7 @@ function startNewVideo(){
   $("musicFileBox").classList.remove("show");
   $("musicName").textContent="아직 고른 음악이 없어요";
   resizeCanvas(); renderGrid(); updateSummary(); drawStatic();
+  recordUndo("새 동영상 시작",before);
   saveDraftMeta(); deleteDraftFiles(clearedIds.concat(["music"]));
   toast("새 동영상을 시작해요. 사진을 넣어주세요");
   window.scrollTo({top:0,behavior:"smooth"});
@@ -1602,6 +1841,7 @@ window.addEventListener("pointercancel",function(e){
 function activateDrag(){
   if(!drag||drag.active)return;
   drag.active=true;
+  drag.beforeSnap=captureUndoSnapshot();
   var r=drag.el.getBoundingClientRect();
   drag.offX=drag.x-r.left; drag.offY=drag.y-r.top;
   var clone=document.createElement("div");
@@ -1656,6 +1896,7 @@ function finishDrag(){
   });
   state.items.sort(function(a,b){return order.indexOf(a.id)-order.indexOf(b.id)});
   refreshBadges(); updateSummary(); drawStatic(); scheduleDraftSave();
+  recordUndo("순서 바꾸기",drag.beforeSnap);
 }
 
 /* ---- per-scene caption editor ---- */
@@ -1677,11 +1918,13 @@ function closeCaption(){
 }
 function saveCaption(text){
   if(!capItem)return;
+  var before=captureUndoSnapshot();
   capItem.caption=text.trim().slice(0,40);
   var hasCaption=!!capItem.caption;
   var el=grid.querySelector('[data-id="'+capItem.id+'"] .cap-badge');
   if(el)el.hidden=!hasCaption;
   closeCaption(); drawStatic(); refreshFontsSoon(); scheduleDraftSave();
+  recordUndo("자막 바꾸기",before);
   toast(hasCaption?"자막을 넣었어요":"자막을 지웠어요");
 }
 /* reliable order change for phones, where long-press drag can be fiddly */
@@ -1689,8 +1932,10 @@ function moveCaptionItem(dir){
   if(!capItem)return;
   var i=state.items.indexOf(capItem), j=i+dir;
   if(i<0||j<0||j>=state.items.length){toast(dir<0?"맨 앞이에요":"맨 뒤예요");return}
+  var before=captureUndoSnapshot();
   state.items.splice(i,1); state.items.splice(j,0,capItem);
   renderGrid(); updateSummary(); drawStatic(); scheduleDraftSave();
+  recordUndo("순서 바꾸기",before);
   $("capPos").textContent=(j+1)+" / "+state.items.length+"번째";
   toast((j+1)+"번째로 옮겼어요");
 }
@@ -3057,6 +3302,7 @@ function textSource(kind){return kind==="ending"?$("endingInput"):$("titleInput"
 function openTextEdit(kind){
   if(state.making)return;
   if(state.playing)stopPreview();
+  armTextUndo($("textEditInput"),kind);
   textEditKind=kind;
   state.previewMode=kind;
   var src=textSource(kind), input=$("textEditInput");
@@ -3069,6 +3315,7 @@ function openTextEdit(kind){
   try{input.select()}catch(e){}
 }
 function closeTextEdit(){
+  disarmTextUndo($("textEditInput"));
   if(!textEditKind)return;
   /* leave an empty box empty so its light 예) placeholder shows;
      titleText()/endingText() still fall back to the default words
@@ -3080,6 +3327,7 @@ function closeTextEdit(){
 $("textEditInput").addEventListener("input",function(){
   if(!textEditKind)return;
   textSource(textEditKind).value=this.value;
+  noteTextUndo(this);
   drawStatic(); refreshFontsSoon(); scheduleDraftSave(700);
 });
 $("textEditInput").addEventListener("keydown",function(e){
@@ -3122,12 +3370,18 @@ canvas.addEventListener("wheel",function(e){
   var it=editItem();
   if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
   e.preventDefault();
+  if(!undoWheelPending)
+    undoWheelPending={snap:captureUndoSnapshot(),pushed:false};
   beginEditFromPlayback();
   it=editItem();
   var tf=captureAdjusted(it);
   var factor=Math.exp(-e.deltaY*0.0016);
   setZoomAnchor(it,tf.zoom*factor,canvasPoint(e.clientX,e.clientY));
   drawStatic(); updateEditUI(); scheduleDraftSave(700);
+  if(!undoWheelPending.pushed)
+    undoWheelPending.pushed=recordUndo("위치·크기 조정",undoWheelPending.snap);
+  clearTimeout(undoWheelTimer);
+  undoWheelTimer=setTimeout(function(){undoWheelPending=null},800);
 },{passive:false});
 canvas.addEventListener("contextmenu",function(e){
   if(state.items.length)e.preventDefault();
@@ -3200,10 +3454,12 @@ canvas.addEventListener("pointerdown",function(e){
 canvas.addEventListener("dblclick",function(){
   var it=editItem();
   if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
+  var before=captureUndoSnapshot();
   beginEditFromPlayback();
   it=editItem();
   if(it&&it.tf)delete it.tf[state.fit];
   updateEditUI(); drawStatic(); scheduleDraftSave();
+  recordUndo("위치·크기 조정",before);
   toast("이 장면 위치·크기를 처음으로 되돌렸어요");
 });
 canvas.addEventListener("pointermove",function(e){
@@ -3225,6 +3481,7 @@ canvas.addEventListener("pointermove",function(e){
     if(!editHandle.captured){
       if(Math.hypot(e.clientX-editHandle.startX,
                     e.clientY-editHandle.startY)<4)return;
+      beginTransformUndo();
       editHandle.startZoom=captureAdjusted(it).zoom;
       editHandle.captured=true;
     }
@@ -3239,6 +3496,7 @@ canvas.addEventListener("pointermove",function(e){
     var pts=Array.from(editPointers.values());
     var dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
     if(!editPinch.captured){
+      beginTransformUndo();
       editPinch.startZoom=captureAdjusted(it).zoom;
       editPinch.captured=true;
       if(editPinch.dist<1)editPinch.dist=dist||1;
@@ -3254,6 +3512,7 @@ canvas.addEventListener("pointermove",function(e){
   if(!editDrag.moved){
     if(Math.hypot(e.clientX-editDrag.startX,
                   e.clientY-editDrag.startY)<4)return;
+    beginTransformUndo();
     captureAdjusted(it);
     editDrag.moved=true;
   }
@@ -3277,6 +3536,7 @@ function endEditPointer(e){
               startX:rest[1].x,startY:rest[1].y,moved:true};
   }else if(editPointers.size===0){
     editDrag=null;
+    finishTransformUndo();
     scheduleDraftSave(); /* position/size tweak is part of the draft */
   }
 }
@@ -3678,6 +3938,7 @@ function buildMusicList(){
         '<span class="tname">'+r.name+'</span></button>'+
       '<button type="button" class="play" aria-label="'+r.name+' 미리 듣기">'+playIcon(false)+'</button>';
     row.querySelector(".pick").addEventListener("click",function(){
+      var before=captureUndoSnapshot();
       state.music=r.kind;
       Array.prototype.forEach.call(musicList.children,function(c){
         var on=c.dataset.kind===r.kind;
@@ -3687,7 +3948,12 @@ function buildMusicList(){
       $("musicFileBox").classList.toggle("show",r.kind==="file");
       if(TRACKS[r.kind])fetchTrack(r.kind).catch(function(){});
       scheduleDraftSave();
-      if(r.kind==="file"&&!state.musicFile)$("musicInput").click();
+      if(r.kind==="file"&&!state.musicFile){
+        pendingMusicPick=before;
+        $("musicInput").click();
+      }else{
+        recordUndo("음악 바꾸기",before);
+      }
     });
     row.querySelector(".play").addEventListener("click",function(){
       toggleListen(r.kind,this);
@@ -3698,12 +3964,15 @@ function buildMusicList(){
 $("musicPickBtn").addEventListener("click",function(){$("musicInput").click()});
 $("musicInput").addEventListener("change",function(){
   var f=$("musicInput").files[0]; if(!f)return;
+  var before=pendingMusicPick||captureUndoSnapshot();
+  pendingMusicPick=null;
   stopListen();
   state.musicFile=f; state.musicBuffer=null;
   if(state.musicFileURL)URL.revokeObjectURL(state.musicFileURL);
   state.musicFileURL=URL.createObjectURL(f);
   $("musicName").textContent="♪ "+f.name;
-  idbPut("files","music",{blob:f})
+  recordUndo("음악 파일 바꾸기",before);
+  queueDraftFileOp(function(){return idbPut("files","music",{blob:f})})
     .then(function(){saveDraftMeta()})
     .catch(draftFail);
   toast("음악이 준비됐어요. ▶ 로 들어보세요");
