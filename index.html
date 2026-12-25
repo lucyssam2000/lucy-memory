@@ -145,6 +145,9 @@
   .chip.sky[aria-pressed="true"]{background:#38a8d8;border-color:#38a8d8;box-shadow:0 5px 0 #1f7fab}
   .chip.sun[aria-pressed="true"]{background:#ffb020;border-color:#ffb020;box-shadow:0 5px 0 #e08e00}
   .chip.mint[aria-pressed="true"]{background:#2fbf8f;border-color:#2fbf8f;box-shadow:0 5px 0 #1d966e}
+  .fit-label{margin-top:20px}
+  #fitChips .chip{flex:1 1 132px;max-width:100%}
+  .fit-hint{font-size:14px;color:#a87b8a;line-height:1.55;margin:10px 2px 0}
 
   /* ---------- music list ---------- */
   .music-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -183,7 +186,22 @@
   .screen.portrait{max-width:400px}
   .screen.square{max-width:560px}
   canvas#preview{width:100%;height:auto;display:block;border-radius:18px;background:#fff;
-    box-shadow:0 16px 36px rgba(140,60,95,.25)}
+    box-shadow:0 16px 36px rgba(140,60,95,.25);-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  canvas#preview.editable{touch-action:none;cursor:grab}
+  canvas#preview.editable:active{cursor:grabbing}
+  .edit-bar{margin-top:16px;background:#fff5f9;border:3px solid #ffe0ea;border-radius:22px;padding:14px 16px 12px}
+  .scene-nav{display:flex;align-items:center;justify-content:center;gap:14px}
+  .scene-nav button{flex:none;width:46px;height:46px;border-radius:50%;border:3px solid #ffd3e2;
+    background:#fff;color:#e7548c;font-size:26px;font-weight:800;line-height:1;padding:0 0 3px}
+  .scene-nav button:disabled{opacity:.35}
+  .scene-nav .scene-label{font-size:16.5px;font-weight:700;color:#5b3a44;text-align:center;min-width:110px}
+  .zoom-row{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+  .zoom-row label{font-size:16px;font-weight:700;color:#5b3a44;flex:none}
+  .zoom-row input[type="range"]{flex:1 1 150px;min-width:130px;height:36px;accent-color:#ff5f96;cursor:pointer}
+  .zoom-row input[type="range"]:disabled{opacity:.35;cursor:default}
+  .zoom-row .zoom-val{flex:none;font-size:16px;font-weight:800;color:#e7548c;min-width:52px;text-align:right}
+  .zoom-row .ghost-btn{flex:none}
+  .edit-hint{font-size:14px;color:#a87b8a;line-height:1.55;margin:8px 2px 2px;text-align:center}
   .btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
   .big-btn{flex:1;min-width:200px;border:0;border-radius:999px;padding:18px 26px;min-height:64px;
     font-size:21px;font-weight:800;letter-spacing:-.01em;color:#fff;background:#38a8d8;box-shadow:0 7px 0 #1f7fab;
@@ -332,6 +350,12 @@
           <button type="button" class="chip sky" data-ratio="portrait" aria-pressed="false">세로 · 릴스용</button>
           <button type="button" class="chip sky" data-ratio="square" aria-pressed="false">정사각</button>
         </div>
+        <span class="label fit-label" id="fitLabel">사진 보이기</span>
+        <div class="chips" id="fitChips" role="group" aria-labelledby="fitLabel">
+          <button type="button" class="chip sun" data-fit="fill" aria-pressed="true">꽉 채우기<small>화면에 가득 차게</small></button>
+          <button type="button" class="chip sun" data-fit="whole" aria-pressed="false">사진 전체 보이기<small>안 잘려요 · 단체사진에 좋아요</small></button>
+        </div>
+        <p class="fit-hint" id="fitHint">화면을 가득 채워요. 가로 사진을 세로 화면에 넣으면 양옆이 잘릴 수 있어요.</p>
       </div>
     </div>
 
@@ -381,6 +405,22 @@
       </div>
     </div>
 
+    <div class="edit-bar" id="editBar">
+      <div class="scene-nav">
+        <button type="button" id="prevSceneBtn" aria-label="이전 장면" disabled>‹</button>
+        <span class="scene-label" id="sceneLabel">사진을 넣으면 조정할 수 있어요</span>
+        <button type="button" id="nextSceneBtn" aria-label="다음 장면" disabled>›</button>
+      </div>
+      <div class="zoom-row">
+        <label for="zoomRange">사진 크기</label>
+        <input type="range" id="zoomRange" min="50" max="200" step="1" value="100" disabled
+               aria-label="이 장면 사진 크기">
+        <span class="zoom-val" id="zoomVal">100%</span>
+        <button type="button" class="ghost-btn" id="resetTfBtn" disabled>처음으로</button>
+      </div>
+      <p class="edit-hint" id="editHint">미리보기 사진을 끌어서 옮기고, 마우스 휠이나 두 손가락으로 크기를 바꿔요. 장면마다 기억돼요.</p>
+    </div>
+
     <p class="summary" id="summary">사진을 넣으면 여기에 영상 길이가 나와요.</p>
 
     <div class="btn-row">
@@ -426,6 +466,7 @@
     <input class="text-input" id="capInput" type="text" maxlength="40" placeholder="예) 우리 반 첫 소풍 날">
     <div class="mbtns">
       <button type="button" class="big-btn save-btn" id="capSave">자막 저장</button>
+      <button type="button" class="big-btn" id="capAdjust">위치·크기 조정</button>
       <button type="button" class="big-btn clear-cap" id="capClear">자막 지우기</button>
       <button type="button" class="big-btn close-cap" id="capClose">닫기</button>
     </div>
@@ -457,9 +498,10 @@ var BITRATE={high:{v:8000000,a:128000},normal:{v:4000000,a:128000},light:{v:1600
 var TITLE_DUR=2.6, END_DUR=3.0;
 
 var state={
-  items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape",
+  items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape", fit:"fill",
   music:"piano", musicFile:null, musicBuffer:null, musicFileURL:null,
   quality:"normal", qualityTouched:false, videoCap:10,
+  editId:null, previewMode:"title", previewT:0,
   playing:false, making:false, cancel:false, adding:false
 };
 var uid=0;
@@ -537,6 +579,7 @@ function updateSummary(){
   });
   if(!n){
     $("summary").innerHTML="사진을 넣으면 여기에 영상 길이가 나와요.";
+    updateEditUI();
     return;
   }
   var parts=[];
@@ -557,6 +600,7 @@ function updateSummary(){
   $("optText").textContent=orig>opt
     ? "원본 "+fmtBytes(orig)+" → "+fmtBytes(opt)+"로 가볍게 줄였어요"
     : (orig?("전체 "+fmtBytes(orig)):"");
+  updateEditUI();
 }
 
 /* ---------------- themes UI ---------------- */
@@ -609,15 +653,22 @@ chipGroup("secChips","data-sec",function(v){
   state.sec=parseInt(v,10); state.secTouched=true;
   autoDefaults(); updateSummary(); drawStatic();
 });
-chipGroup("ratioChips","data-ratio",function(v){state.ratio=v;resizeCanvas();drawStatic();});
+chipGroup("ratioChips","data-ratio",function(v){
+  state.ratio=v;resizeCanvas();drawStatic();updateEditUI();
+});
+chipGroup("fitChips","data-fit",function(v){
+  state.fit=v;
+  if(state.items.length)state.previewMode="edit";
+  drawStatic();updateEditUI();
+});
 chipGroup("qualityChips","data-quality",function(v){
   state.quality=v; state.qualityTouched=true; updateSummary();
 });
 chipGroup("capChips","data-cap",function(v){
   state.videoCap=parseInt(v,10); autoDefaults(); updateSummary(); drawStatic();
 });
-$("titleInput").addEventListener("input",function(){drawStatic();refreshFontsSoon()});
-$("endingInput").addEventListener("input",function(){drawStatic();refreshFontsSoon()});
+$("titleInput").addEventListener("input",function(){state.previewMode="title";drawStatic();refreshFontsSoon()});
+$("endingInput").addEventListener("input",function(){state.previewMode="title";drawStatic();refreshFontsSoon()});
 function titleText(){return $("titleInput").value.trim()||"우리들의 추억"}
 function endingText(){return $("endingInput").value.trim()||"함께해서 행복했어요"}
 /* Load every glyph the canvas will draw (title, ending, captions)
@@ -773,6 +824,7 @@ async function addFiles(fileList){
   $("addFill").style.width="100%";
   setTimeout(function(){box.classList.remove("show")},350);
   state.adding=false;
+  if(!state.editId&&state.items.length)state.editId=state.items[0].id;
   renderGrid();
   var notes=autoDefaults();
   updateSummary(); drawStatic();
@@ -826,6 +878,11 @@ function removeItem(id){
   URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
   if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
   state.items.splice(idx,1);
+  if(state.editId===id){
+    var nextIt=state.items[Math.min(idx,state.items.length-1)];
+    state.editId=nextIt?nextIt.id:null;
+    if(!nextIt)state.previewMode="title";
+  }
   var el=grid.querySelector('[data-id="'+id+'"]');
   if(el)el.remove();
   $("photoArea").hidden=state.items.length===0;
@@ -845,7 +902,8 @@ $("clearBtn").addEventListener("click",function(){
     URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
     if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
   });
-  state.items=[]; renderGrid(); updateSummary(); drawStatic();
+  state.items=[]; state.editId=null; state.previewMode="title";
+  renderGrid(); updateSummary(); drawStatic();
   toast("전부 지웠어요");
   function resetClear(){
     clearArmed=false;
@@ -989,6 +1047,15 @@ function saveCaption(text){
 $("capSave").addEventListener("click",function(){saveCaption($("capInput").value)});
 $("capClear").addEventListener("click",function(){saveCaption("")});
 $("capClose").addEventListener("click",closeCaption);
+$("capAdjust").addEventListener("click",function(){
+  if(!capItem)return;
+  state.editId=capItem.id;
+  state.previewMode="edit";
+  closeCaption();
+  updateEditUI(); drawStatic();
+  $("screenBox").scrollIntoView({behavior:"smooth",block:"center"});
+  toast("미리보기 사진을 끌어서 옮기고, 휠·핀치로 크기를 바꿔보세요");
+});
 $("capInput").addEventListener("keydown",function(e){
   if(e.key==="Enter")saveCaption($("capInput").value);
 });
@@ -1786,8 +1853,139 @@ function drawPolaroid(c,src,cx,cy,w,rot){
   c.restore();
 }
 
+/* theme background is static, so paint it once and reuse every frame */
+var bgCache={key:"",canvas:null};
+function drawBgCached(c,W,H,th){
+  var key=W+"x"+H+":"+th.id;
+  if(bgCache.key!==key){
+    var cv=document.createElement("canvas");
+    cv.width=W; cv.height=H;
+    drawBg(cv.getContext("2d"),W,H,th,0);
+    bgCache={key:key,canvas:cv};
+  }
+  c.drawImage(bgCache.canvas,0,0);
+}
+function hexA(hex,a){
+  var n=parseInt(hex.slice(1),16);
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+}
+
+/* ---- per-scene position & size (remembered separately per fit mode) ---- */
+function getTf(it,create){
+  if(!it.tf)it.tf={};
+  if(create&&!it.tf[state.fit])
+    it.tf[state.fit]={zoom:1,x:0,y:0,adj:false};
+  return it.tf[state.fit]||null;
+}
+function zoomRange(){ return state.fit==="whole"?[0.5,1]:[0.5,2]; }
+function clampOffset(off,d,frameSize,border){
+  var lo,hi;
+  if(d>frameSize){ lo=-(d-frameSize)/2; hi=(d-frameSize)/2; }
+  else{
+    var room=(frameSize-d)/2-border;
+    if(room<0)room=0;
+    lo=-room; hi=room;
+  }
+  return Math.max(lo,Math.min(hi,off));
+}
+/* Geometry of one scene's photo inside the frame.
+   fill: base scale covers the frame. whole: base scale fits the whole
+   photo (plus its white border) inside the frame, so nothing is cropped,
+   and zoom is capped at 1 so it can never crop in this mode. */
+function geomFor(it,index,prog,dur,sz,W,H){
+  var f=frameRect(W,H), border=f.min*0.016;
+  var g={f:f,border:border,dw:0,dh:0,dx:f.x,dy:f.y,zoom:1,offX:0,offY:0,base:0};
+  if(!sz||!sz[0]||!sz[1])return g;
+  var whole=state.fit==="whole";
+  g.base=whole
+    ? Math.min((f.w-border*2)/sz[0],(f.h-border*2)/sz[1])
+    : Math.max(f.w/sz[0],f.h/sz[1]);
+  var tf=getTf(it,false), zoom,offX=0,offY=0;
+  if(tf&&tf.adj){
+    var zr=zoomRange();
+    zoom=Math.max(zr[0],Math.min(zr[1],tf.zoom));
+    offX=tf.x*f.w; offY=tf.y*f.h;
+  }else if(it.kind==="video"){
+    zoom=1;
+  }else if(whole){
+    var amtW=dur<=1.2?0.015:0.028, dirW=index%2===0?1:-1;
+    zoom=dirW>0?(1-amtW)+amtW*prog:1-amtW*prog;
+  }else{
+    var amt=dur<=1.2?0.05:0.10, dir=index%2===0?1:-1;
+    zoom=1.03+amt*(dir>0?prog:1-prog);
+    var dwA=sz[0]*g.base*zoom, dhA=sz[1]*g.base*zoom;
+    offX=dir*(prog-0.5)*0.5*(dwA-f.w)/2;
+    offY=(index%3-1)*(prog-0.5)*0.35*(dhA-f.h)/2;
+  }
+  g.zoom=zoom;
+  g.dw=sz[0]*g.base*zoom; g.dh=sz[1]*g.base*zoom;
+  g.offX=clampOffset(offX,g.dw,f.w,border);
+  g.offY=clampOffset(offY,g.dh,f.h,border);
+  g.dx=f.x+(f.w-g.dw)/2+g.offX;
+  g.dy=f.y+(f.h-g.dh)/2+g.offY;
+  return g;
+}
+function itemAspectSize(it){
+  if(it.kind==="video"&&it.videoEl&&it.videoEl.videoWidth)
+    return [it.videoEl.videoWidth,it.videoEl.videoHeight];
+  if(it.kind==="photo"&&it.img&&it.imgReady&&it.img.naturalWidth)
+    return [it.img.naturalWidth,it.img.naturalHeight];
+  if(it.thumbImg&&it.thumbImg.naturalWidth)
+    return [it.thumbImg.naturalWidth,it.thumbImg.naturalHeight];
+  return [4,3];
+}
+function editIndex(){
+  for(var i=0;i<state.items.length;i++)
+    if(state.items[i].id===state.editId)return i;
+  return state.items.length?0:-1;
+}
+function editItem(){
+  var i=editIndex();
+  return i>=0?state.items[i]:null;
+}
+/* Freeze the gentle auto zoom/pan into a manual transform, exactly as
+   shown at the middle of the scene, so adjusting never makes it jump. */
+function captureAdjusted(it){
+  var tf=getTf(it,true);
+  if(tf.adj)return tf;
+  var idx=state.items.indexOf(it);
+  var g=geomFor(it,idx<0?0:idx,0.5,itemDur(it),itemAspectSize(it),
+                canvas.width,canvas.height);
+  tf.zoom=g.zoom;
+  tf.x=g.f.w?g.offX/g.f.w:0;
+  tf.y=g.f.h?g.offY/g.f.h:0;
+  tf.adj=true;
+  return tf;
+}
+function clampTf(it){
+  var tf=getTf(it,true);
+  var idx=state.items.indexOf(it);
+  var g=geomFor(it,idx<0?0:idx,0.5,itemDur(it),itemAspectSize(it),
+                canvas.width,canvas.height);
+  tf.x=g.f.w?g.offX/g.f.w:0;
+  tf.y=g.f.h?g.offY/g.f.h:0;
+}
+function setZoomAnchor(it,newZoom,anchor){
+  var tf=captureAdjusted(it);
+  var idx=state.items.indexOf(it);
+  var before=geomFor(it,idx<0?0:idx,0.5,itemDur(it),itemAspectSize(it),
+                     canvas.width,canvas.height);
+  var zr=zoomRange();
+  newZoom=Math.max(zr[0],Math.min(zr[1],newZoom));
+  if(anchor&&before.dw>0&&before.zoom>0){
+    var r=newZoom/before.zoom;
+    var ndw=before.dw*r, ndh=before.dh*r, f=before.f;
+    var ndx=anchor.x-(anchor.x-before.dx)*r;
+    var ndy=anchor.y-(anchor.y-before.dy)*r;
+    tf.x=(ndx-(f.x+(f.w-ndw)/2))/f.w;
+    tf.y=(ndy-(f.y+(f.h-ndh)/2))/f.h;
+  }
+  tf.zoom=newZoom;
+  clampTf(it);
+}
+
 function drawTitleScene(c,W,H,th,t,dur,isEnding){
-  drawBg(c,W,H,th,t);
+  drawBgCached(c,W,H,th);
   var min=Math.min(W,H);
   var pop=easeOut(clamp01(t/0.7));
   var fadeOut=clamp01((dur-t)/0.5);
@@ -1823,20 +2021,57 @@ function frameRect(W,H){
   return {x:pad,y:pad,w:W-pad*2,h:H-pad-bottom,pad:pad,bottom:bottom,min:min};
 }
 function drawItemContent(c,W,H,th,scene,local){
-  var f=frameRect(W,H), it=scene.item;
+  var it=scene.item, src;
   var prog=clamp01(local/scene.dur);
   if(it.kind==="photo"){
     ensureImg(it);
-    var src=(it.img&&it.imgReady)?it.img:it.thumbImg;
-    var dir=scene.index%2===0?1:-1;
-    var zoomAmt=scene.dur<=1.2?0.05:0.10;
-    var zoom=1.03+zoomAmt*(dir>0?prog:1-prog);
-    drawCover(c,src,f.x,f.y,f.w,f.h,zoom,dir*(prog-0.5)*0.5,(scene.index%3-1)*(prog-0.5)*0.35);
+    src=(it.img&&it.imgReady)?it.img:it.thumbImg;
   }else{
     var v=ensureVideo(it);
-    if(v&&v.readyState>=2)drawCover(c,v,f.x,f.y,f.w,f.h,1,0,0);
-    else drawCover(c,it.thumbImg,f.x,f.y,f.w,f.h,1,0,0);
+    src=(v&&v.readyState>=2)?v:it.thumbImg;
   }
+  var sz=srcSize(src);
+  if(!sz[0]||!sz[1])sz=itemAspectSize(it);
+  var g=geomFor(it,scene.index,prog,scene.dur,sz,W,H);
+  var f=g.f, rad=Math.min(f.w,f.h)*0.035;
+  var covers=g.dw>=f.w-0.5&&g.dh>=f.h-0.5&&
+             g.dx<=f.x+0.5&&g.dy<=f.y+0.5;
+  c.save();
+  rr(c,f.x,f.y,f.w,f.h,rad);c.clip();
+  if(!covers){
+    /* leftover space: the theme background continues inside the frame,
+       with a soft theme wash and dots so it reads as scrapbook paper */
+    drawBgCached(c,W,H,th);
+    c.fillStyle=hexA(th.main,0.10);
+    c.fillRect(f.x,f.y,f.w,f.h);
+    var sp=f.min*0.13, dotR=Math.max(1.5,f.min*0.0075), row=0;
+    c.fillStyle=hexA(th.main,0.16);
+    for(var yy=f.y+sp*0.55;yy<f.y+f.h;yy+=sp,row++){
+      for(var xx=f.x+sp*(row%2?0.95:0.5);xx<f.x+f.w;xx+=sp){
+        c.beginPath();c.arc(xx,yy,dotR,0,Math.PI*2);c.fill();
+      }
+    }
+    /* white border + soft shadow, like a photo laid on the paper */
+    if(g.dw>0){
+      c.shadowColor="rgba(120,60,90,.28)";
+      c.shadowBlur=f.min*0.03;c.shadowOffsetY=f.min*0.012;
+      c.fillStyle="#ffffff";
+      rr(c,g.dx-g.border,g.dy-g.border,
+         g.dw+g.border*2,g.dh+g.border*2,rad*0.8);
+      c.fill();
+      c.shadowColor="transparent";
+    }
+  }
+  if(g.dw>0&&srcSize(src)[0]){
+    c.save();
+    rr(c,g.dx,g.dy,g.dw,g.dh,Math.max(3,rad-g.border*0.6));c.clip();
+    c.drawImage(src,g.dx,g.dy,g.dw,g.dh);
+    c.restore();
+    c.strokeStyle="rgba(90,50,70,.10)";
+    c.lineWidth=Math.max(1,f.min*0.003);
+    rr(c,g.dx,g.dy,g.dw,g.dh,Math.max(3,rad-g.border*0.6));c.stroke();
+  }
+  c.restore();
 }
 function drawCaption(c,W,H,th,scene,local){
   var text=scene.item.caption;
@@ -1866,8 +2101,8 @@ function drawCaption(c,W,H,th,scene,local){
   });
   c.restore();
 }
-function drawItemScene(c,W,H,th,t,list,si,local){
-  drawBg(c,W,H,th,t);
+function drawItemScene(c,W,H,th,t,list,si,local,forEdit){
+  drawBgCached(c,W,H,th);
   var f=frameRect(W,H), min=f.min, scene=list[si];
   var mx=f.x-min*0.022,my=f.y-min*0.022,mw=f.w+min*0.044,mh=f.h+min*0.044;
   c.save();
@@ -1904,15 +2139,15 @@ function drawItemScene(c,W,H,th,t,list,si,local){
 
   drawItemContent(c,W,H,th,scene,local);
 
-  /* crossfade into next item */
+  /* crossfade into next item (not while editing a single scene) */
   var fade=fadeFor(scene.dur), remain=scene.dur-local;
   var next=list[si+1];
-  if(remain<fade&&next&&next.type==="item"){
+  if(!forEdit&&remain<fade&&next&&next.type==="item"){
     c.save();c.globalAlpha=1-remain/fade;
     drawItemContent(c,W,H,th,next,0);
     c.restore();
   }
-  if(remain<fade&&next&&next.type==="ending"){
+  if(!forEdit&&remain<fade&&next&&next.type==="ending"){
     c.save();c.globalAlpha=(1-remain/fade)*0.85;
     var g=c.createLinearGradient(0,0,W,H);
     g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);
@@ -1976,7 +2211,46 @@ function drawFrame(t){
     drawTitleScene(ctx,W,H,th,local,scene.dur,scene.type==="ending");
   }
 }
-function drawStatic(){ if(!state.playing&&!state.making){lastSceneIdx=0;drawFrame(1.2);} }
+function drawEditScene(){
+  var it=editItem(); if(!it)return false;
+  var list=scenes(), si=editIndex()+1;
+  lastSceneIdx=si;
+  drawItemScene(ctx,canvas.width,canvas.height,state.theme,0,list,si,
+                list[si].dur*0.5,true);
+  return true;
+}
+function drawStatic(){
+  if(state.playing||state.making)return;
+  if(state.previewMode==="edit"&&state.items.length&&drawEditScene())return;
+  lastSceneIdx=0;drawFrame(1.2);
+}
+function updateEditUI(){
+  var it=editItem(), idx=editIndex(), n=state.items.length;
+  var whole=state.fit==="whole";
+  $("fitHint").textContent=whole
+    ? "사진 전체가 하나도 잘리지 않아요. 남는 공간은 테마 배경으로 채워요. 단체사진 양끝 아이도 다 보여요."
+    : "화면을 가득 채워요. 가로 사진을 세로 화면에 넣으면 양옆이 잘릴 수 있어요.";
+  $("editHint").textContent=whole
+    ? "전체 보이기에서는 잘리지 않는 가장 큰 크기예요. 미리보기 사진을 끌어서 옮기거나, 슬라이더·핀치로 작게 줄일 수 있어요. 장면마다 기억돼요."
+    : "미리보기 사진을 끌어서 보이는 부분을 옮기고, 마우스 휠·두 손가락·슬라이더로 크기를 바꿔요. 장면마다 기억돼요.";
+  $("sceneLabel").textContent=it
+    ? "장면 "+(idx+1)+" / "+n
+    : "사진을 넣으면 조정할 수 있어요";
+  $("prevSceneBtn").disabled=n<2;
+  $("nextSceneBtn").disabled=n<2;
+  var range=$("zoomRange");
+  range.max=whole?"100":"200";
+  range.disabled=!it;
+  $("resetTfBtn").disabled=!it;
+  canvas.classList.toggle("editable",!!it);
+  var zoom=1;
+  if(it){
+    zoom=geomFor(it,idx,0.5,itemDur(it),itemAspectSize(it),
+                 canvas.width,canvas.height).zoom;
+  }
+  range.value=String(Math.round(zoom*100));
+  $("zoomVal").textContent=Math.round(zoom*100)+"%";
+}
 
 /* keep video elements in sync with the timeline */
 function syncVideos(t){
@@ -2003,6 +2277,142 @@ function syncVideos(t){
   }
   pauseAllVideos(active);
 }
+
+/* ============================================================
+   Editing a scene in the preview: drag to move, pinch / wheel /
+   slider to resize. Each scene remembers its own transform.
+============================================================ */
+function beginEditFromPlayback(){
+  if(state.playing){
+    var list=scenes(), si=0;
+    for(var i=0;i<list.length;i++){
+      if(state.previewT<list[i].start+list[i].dur){si=i;break;}
+      si=i;
+    }
+    if(list[si].type==="item")state.editId=list[si].item.id;
+    state.previewMode="edit";
+    stopPreview();
+  }else{
+    state.previewMode="edit";
+  }
+}
+function stepScene(dir){
+  if(state.making||state.items.length<2)return;
+  beginEditFromPlayback();
+  var idx=(editIndex()+dir+state.items.length)%state.items.length;
+  state.editId=state.items[idx].id;
+  updateEditUI(); drawStatic();
+}
+$("prevSceneBtn").addEventListener("click",function(){stepScene(-1)});
+$("nextSceneBtn").addEventListener("click",function(){stepScene(1)});
+$("resetTfBtn").addEventListener("click",function(){
+  var it=editItem();
+  if(state.making||!it)return;
+  beginEditFromPlayback();
+  it=editItem();
+  if(it.tf)delete it.tf[state.fit];
+  updateEditUI(); drawStatic();
+  toast("이 장면 위치·크기를 처음으로 되돌렸어요");
+});
+$("zoomRange").addEventListener("input",function(){
+  var it=editItem();
+  if(state.making||!it)return;
+  beginEditFromPlayback();
+  it=editItem();
+  setZoomAnchor(it,parseInt(this.value,10)/100,null);
+  drawStatic(); updateEditUI();
+});
+function canvasPoint(clientX,clientY){
+  var r=canvas.getBoundingClientRect();
+  return {
+    x:(clientX-r.left)*canvas.width/Math.max(1,r.width),
+    y:(clientY-r.top)*canvas.height/Math.max(1,r.height),
+    scaleX:canvas.width/Math.max(1,r.width),
+    scaleY:canvas.height/Math.max(1,r.height)
+  };
+}
+canvas.addEventListener("wheel",function(e){
+  var it=editItem();
+  if(state.making||!it)return;
+  e.preventDefault();
+  beginEditFromPlayback();
+  it=editItem();
+  var tf=captureAdjusted(it);
+  var factor=Math.exp(-e.deltaY*0.0016);
+  setZoomAnchor(it,tf.zoom*factor,canvasPoint(e.clientX,e.clientY));
+  drawStatic(); updateEditUI();
+},{passive:false});
+canvas.addEventListener("contextmenu",function(e){
+  if(state.items.length)e.preventDefault();
+});
+var editPointers=new Map(), editDrag=null, editPinch=null;
+canvas.addEventListener("pointerdown",function(e){
+  if(state.making||!state.items.length)return;
+  beginEditFromPlayback();
+  updateEditUI(); drawStatic();
+  try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+  editPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(editPointers.size===1){
+    editDrag={id:e.pointerId,lastX:e.clientX,lastY:e.clientY,
+              startX:e.clientX,startY:e.clientY,moved:false};
+    editPinch=null;
+  }else if(editPointers.size===2){
+    var pts=Array.from(editPointers.values());
+    editPinch={
+      dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+      startZoom:null,captured:false
+    };
+    editDrag=null;
+  }
+});
+canvas.addEventListener("pointermove",function(e){
+  if(!editPointers.has(e.pointerId))return;
+  editPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  var it=editItem(); if(!it)return;
+  if(editPinch&&editPointers.size>=2){
+    var pts=Array.from(editPointers.values());
+    var dist=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(!editPinch.captured){
+      editPinch.startZoom=captureAdjusted(it).zoom;
+      editPinch.captured=true;
+      if(editPinch.dist<1)editPinch.dist=dist||1;
+    }
+    var mid=canvasPoint((pts[0].x+pts[1].x)/2,(pts[0].y+pts[1].y)/2);
+    setZoomAnchor(it,editPinch.startZoom*dist/Math.max(1,editPinch.dist),mid);
+    drawStatic(); updateEditUI();
+    return;
+  }
+  if(!editDrag||editDrag.id!==e.pointerId)return;
+  var dx=e.clientX-editDrag.lastX, dy=e.clientY-editDrag.lastY;
+  editDrag.lastX=e.clientX; editDrag.lastY=e.clientY;
+  if(!editDrag.moved){
+    if(Math.hypot(e.clientX-editDrag.startX,
+                  e.clientY-editDrag.startY)<4)return;
+    captureAdjusted(it);
+    editDrag.moved=true;
+  }
+  var p=canvasPoint(e.clientX,e.clientY);
+  var f=frameRect(canvas.width,canvas.height);
+  var tf=getTf(it,true);
+  tf.x+=dx*p.scaleX/f.w;
+  tf.y+=dy*p.scaleY/f.h;
+  clampTf(it);
+  drawStatic();
+});
+function endEditPointer(e){
+  if(!editPointers.has(e.pointerId))return;
+  editPointers.delete(e.pointerId);
+  if(editPointers.size<2)editPinch=null;
+  if(editPointers.size===1){
+    var rest=Array.from(editPointers.entries())[0];
+    editDrag={id:rest[0],lastX:rest[1].x,lastY:rest[1].y,
+              startX:rest[1].x,startY:rest[1].y,moved:true};
+  }else if(editPointers.size===0){
+    editDrag=null;
+  }
+}
+canvas.addEventListener("pointerup",endEditPointer);
+canvas.addEventListener("pointercancel",endEditPointer);
 
 /* ============================================================
    Music — four built-in CC0 tracks (assets/*.mp3, see
@@ -2253,6 +2663,7 @@ $("previewBtn").addEventListener("click",function(){
       if(!state.playing)return;
       var t=(now-t0)/1000;
       if(t>=dur){stopPreview();return}
+      state.previewT=t;
       drawFrame(t); syncVideos(t);
       previewRAF=requestAnimationFrame(tick);
     })(t0);
