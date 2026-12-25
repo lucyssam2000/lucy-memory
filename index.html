@@ -124,7 +124,7 @@
   .text-input{width:100%;border:3px solid #ffd9e6;background:#fffafc;border-radius:18px;
     padding:15px 18px;font-family:inherit;font-weight:700;
     font-size:20px;letter-spacing:-.01em;color:#5b3a44;min-height:58px}
-  .text-input::placeholder{color:#d3a9b8}
+  .text-input::placeholder{color:#d3a9b8;opacity:1}
   .two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
   @media(max-width:720px){.two-col{grid-template-columns:1fr;gap:0}}
   .themes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
@@ -572,12 +572,12 @@
       <div class="field" style="margin-top:0">
         <label for="titleInput">영상 제목</label>
         <input class="text-input" id="titleInput" type="text" maxlength="40"
-               value="우리들의 추억" placeholder="예) 1학년 6반 추억 영상">
+               placeholder="예) 1학년 6반 추억 영상">
       </div>
       <div class="field" style="margin-top:0">
         <label for="endingInput">마지막 인사</label>
         <input class="text-input" id="endingInput" type="text" maxlength="60"
-               value="함께해서 행복했어요" placeholder="예) 사랑해요, 우리 반!">
+               placeholder="예) 사랑해요, 우리 반!">
       </div>
     </div>
 
@@ -2631,11 +2631,9 @@ function openTextEdit(kind){
 }
 function closeTextEdit(){
   if(!textEditKind)return;
-  var src=textSource(textEditKind);
-  /* an empty box would fall back to the default words in the video,
-     so put those words back where the user can see them */
-  if(!src.value.trim())
-    src.value=textEditKind==="ending"?"함께해서 행복했어요":"우리들의 추억";
+  /* leave an empty box empty so its light 예) placeholder shows;
+     titleText()/endingText() still fall back to the default words
+     in the video itself */
   textEditKind=null;
   $("textEdit").hidden=true;
   drawStatic(); updateEditUI();
