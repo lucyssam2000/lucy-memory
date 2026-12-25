@@ -228,16 +228,6 @@
     background:repeating-linear-gradient(45deg,#ff7fab 0 16px,#ffa4c4 16px 32px);transition:width .2s}
   .progress .msg{text-align:center;font-size:17px;font-weight:700;color:#c24d7c;margin-top:10px;line-height:1.5}
   .cancel-row{text-align:center;margin-top:10px}
-  .result{display:none;margin-top:26px;text-align:center}
-  .result.show{display:block}
-  .result h3{font-weight:800;font-size:27px;letter-spacing:-.01em;color:#e7548c;margin:0 0 6px}
-  .result p{color:#97707d;margin:0 0 16px;font-size:15.5px;line-height:1.6}
-  .result video{width:100%;max-width:720px;border-radius:20px;background:#000;
-    box-shadow:0 16px 36px rgba(140,60,95,.28)}
-  .result video.portrait{max-width:380px}
-  .result .btn-row{max-width:720px;margin-left:auto;margin-right:auto}
-  .dl-btn{background:#2fbf8f;box-shadow:0 7px 0 #1d966e}
-  .dl-btn:active{box-shadow:0 3px 0 #1d966e}
 
   /* ---------- caption modal ---------- */
   .modal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;
@@ -265,10 +255,8 @@
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .big-btn[hidden]{display:none}
   .only-touch{display:none}
-  .touch-note{display:none;text-align:center;color:#a87b8a;font-size:13.5px;line-height:1.55;margin:14px 6px 0}
   @media(pointer:coarse){
     .only-touch{display:inline}.only-mouse{display:none}
-    .touch-note{display:block}
   }
   /* direct-manipulation hint pill over the preview */
   .edit-overlay{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
@@ -372,7 +360,6 @@
     .btn-row{flex-direction:column;gap:12px}
     .big-btn{min-width:0;width:100%;min-height:60px;font-size:20px;padding:16px 18px}
     .big-btn.make{font-size:21px}
-    .result h3{font-size:24px}
     .modal .sheet{padding:20px 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
       max-height:92dvh;overflow-y:auto}
     .modal .mimg{max-height:190px}
@@ -488,9 +475,6 @@
     .progress{margin-top:14px}
     .progress .track{height:20px}
     .progress .msg{font-size:15px;margin-top:8px}
-    .result{margin-top:16px}
-    .result h3{font-size:21px}
-    .result p{font-size:14px;margin-bottom:10px}
     .modal .sheet{padding:16px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
     .modal h3{font-size:20px}
     .modal .msub{font-size:13.5px;margin-bottom:10px}
@@ -502,7 +486,6 @@
     .modal .mbtns{gap:8px;margin-top:10px}
     .modal .mbtns .big-btn{font-size:15px;padding:10px 6px;min-height:48px}
     .toast{font-size:14px;padding:11px 16px}
-    .touch-note{font-size:12.5px;margin-top:10px}
     .foot{font-size:12px;margin-top:22px}
     input[type="range"]::-webkit-slider-thumb{width:24px;height:24px;border-width:3px;margin-top:-7px}
     input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-width:3px}
@@ -527,7 +510,7 @@
     <span class="badge">넣고, 딸깍! 그게 끝이에요</span>
     <h1><span class="pink">추억</span> <span class="sun">영상</span> <span class="sky">만들기</span></h1>
     <div class="steps" aria-hidden="true">
-      <span><b>1</b>사진·동영상 넣기</span><span><b>2</b>예쁘게 꾸미기</span><span><b>3</b>영상 만들기</span>
+      <span><b>1</b>사진·동영상 넣기</span><span><b>2</b>예쁘게 꾸미기</span><span><b>3</b>영상 저장하기</span>
     </div>
   </header>
 
@@ -653,13 +636,13 @@
           <button type="button" class="chip sky" data-cap="0" aria-pressed="false">원본 그대로</button>
         </div>
       </div>
-      <p class="note">사진은 넣을 때, 동영상은 만들 때 고른 화질로 줄여요.</p>
+      <p class="note">사진은 넣을 때, 동영상은 저장할 때 고른 화질로 줄여요.</p>
     </details>
   </section>
 
-  <!-- 03 만들기 -->
+  <!-- 03 저장하기 -->
   <section class="card" aria-labelledby="h-make">
-    <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 만들기</h2></div>
+    <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 저장하기</h2></div>
 
     <div class="stage" style="margin-top:16px">
       <div class="screen" id="screenBox">
@@ -681,33 +664,17 @@
         <span id="previewBtnText">미리보기</span>
       </button>
       <button type="button" class="big-btn make" id="makeBtn">
-        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C7 16.5 3 13.2 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4C18.8 4.5 21 6.4 21 9.3c0 3.9-4 7.2-9 11.7z" fill="#fff"/></svg>
-        추억 영상 만들기
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        영상 저장하기
       </button>
     </div>
 
     <div class="progress" id="progressBox" role="status">
       <div class="track"><div class="fill" id="progressFill"></div></div>
-      <div class="msg" id="progressMsg">영상을 만들고 있어요…</div>
-      <div class="cancel-row"><button type="button" class="ghost-btn" id="cancelBtn">만들기 취소</button></div>
+      <div class="msg" id="progressMsg">영상을 저장하고 있어요…</div>
+      <div class="cancel-row"><button type="button" class="ghost-btn" id="cancelBtn">저장 취소</button></div>
     </div>
 
-    <div class="result" id="resultBox">
-      <h3>짜잔! 영상이 완성됐어요</h3>
-      <p id="resultNote">아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요.</p>
-      <video id="resultVideo" controls playsinline></video>
-      <div class="btn-row">
-        <button type="button" class="big-btn" id="shareBtn" hidden>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4l4 4M5 13v6a1.5 1.5 0 001.5 1.5h11A1.5 1.5 0 0019 19v-6" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          저장·공유하기
-        </button>
-        <a class="big-btn dl-btn" id="downloadBtn" href="#" download="추억영상.mp4">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          영상 저장하기
-        </a>
-      </div>
-      <p class="touch-note">버튼을 눌러도 저장이 안 되면, 인스타·카카오톡 안이 아니라 크롬이나 사파리로 이 페이지를 열어 다시 해보세요.</p>
-    </div>
   </section>
 
   <p class="foot">사진·동영상·음악은 이 기기 안에서만 처리돼요.</p>
@@ -769,10 +736,10 @@ var state={
 };
 var uid=0;
 
-function toast(msg){
+function toast(msg,ms){
   var t=$("toast"); t.textContent=msg; t.classList.add("show");
   clearTimeout(toast._t);
-  toast._t=setTimeout(function(){t.classList.remove("show")},2800);
+  toast._t=setTimeout(function(){t.classList.remove("show")},ms||2800);
 }
 function fmtBytes(n){
   if(n>=1024*1024*1024) return (n/1024/1024/1024).toFixed(1)+"GB";
@@ -844,7 +811,7 @@ function updateSummary(){
   $("totalBig").innerHTML="<b>"+fmtDur(dur)+"</b>";
   $("totalBreak").textContent="예상 용량 약 "+
     fmtBytes(dur*(BITRATE[state.quality].v+BITRATE[state.quality].a)/8)+
-    (dur>120?" · 만드는 데 영상 길이만큼 걸려요":"");
+    (dur>120?" · 저장하는 데 영상 길이만큼 걸려요":"");
   var ct=[];
   if(c.photos)ct.push("사진 <b>"+c.photos+"</b>장");
   if(c.videos)ct.push("동영상 <b>"+c.videos+"</b>개");
@@ -1081,7 +1048,7 @@ function fileKind(f){
 async function addFiles(fileList){
   var files=Array.prototype.filter.call(fileList,function(f){return !!fileKind(f)});
   if(!files.length){toast("사진이나 동영상 파일을 골라주세요");return}
-  if(state.making){toast("영상을 만드는 중이에요. 끝나고 넣어주세요");return}
+  if(state.making){toast("영상을 저장하는 중이에요. 끝나고 넣어주세요");return}
   if(state.adding){toast("지금 넣는 중이에요. 잠깐만 기다려주세요");return}
   state.adding=true;
   var box=$("addProgress"); box.classList.add("show");
@@ -1371,7 +1338,6 @@ function resizeCanvas(){
   canvas.width=s[0]; canvas.height=s[1];
   var box=$("screenBox");
   box.className="screen"+(state.ratio==="portrait"?" portrait":state.ratio==="square"?" square":"");
-  $("resultVideo").className=state.ratio==="portrait"?"portrait":"";
 }
 function rr(c,x,y,w,h,r){
   r=Math.min(r,w/2,h/2);
@@ -3021,12 +2987,12 @@ function loadMusicBuffer(ac){
     return ensureMusicBuffer(ac).then(function(buffer){
       return buffer||null;
     }).catch(function(){
-      toast("음악 파일을 읽지 못했어요. 영상만 만들게요");
+      toast("음악 파일을 읽지 못했어요. 영상만 저장할게요");
       return null;
     });
   }
   return ensureTrackBuffer(ac,state.music).catch(function(){
-    toast("음악을 불러오지 못했어요. 영상만 만들게요");
+    toast("음악을 불러오지 못했어요. 영상만 저장할게요");
     return null;
   });
 }
@@ -3538,20 +3504,8 @@ function fixRecordedDuration(blob,dur,ext){
     return out?new Blob([out],{type:blob.type}):blob;
   }).catch(function(){return blob;});
 }
-var resultURL=null, resultBlob=null, resultName="", wakeLock=null;
+var wakeLock=null;
 $("cancelBtn").addEventListener("click",function(){state.cancel=true});
-/* phones: the share sheet is how a video reaches the photo album or
-   Instagram — a plain download link often just opens the video */
-$("shareBtn").addEventListener("click",function(){
-  if(!resultBlob)return;
-  var file;
-  try{file=new File([resultBlob],resultName,{type:resultBlob.type})}
-  catch(e){toast("공유가 안 돼요. 저장 버튼을 눌러주세요");return}
-  navigator.share({files:[file],title:titleText()}).catch(function(e){
-    if(e&&e.name!=="AbortError")
-      toast("공유가 안 됐어요. 저장 버튼으로 내려받아보세요");
-  });
-});
 /* leaving the screen mid-make would freeze the picture while the
    sound clock runs on — stop honestly instead of saving a broken video */
 document.addEventListener("visibilitychange",function(){
@@ -3578,10 +3532,9 @@ $("makeBtn").addEventListener("click",function(){
   document.body.classList.add("making");
   updateEditUI();
   $("makeBtn").disabled=true; $("previewBtn").disabled=true;
-  $("resultBox").classList.remove("show");
   $("progressBox").classList.add("show");
   $("progressFill").style.width="0%";
-  $("progressMsg").textContent="영상을 만들고 있어요… 만드는 동안 이 화면을 그대로 두세요";
+  $("progressMsg").textContent="영상을 저장하고 있어요… 저장하는 동안 이 화면을 그대로 두세요";
 
   /* export at the chosen quality size */
   var size=SIZES[state.ratio][state.quality];
@@ -3623,36 +3576,27 @@ $("makeBtn").addEventListener("click",function(){
       resizeCanvas(); drawStatic(); updateEditUI();
       if(state.cancel){
         toast(state.cancelHidden
-          ? "다른 화면으로 넘어가서 만들기를 멈췄어요. 이 화면에서 다시 눌러주세요"
-          : "만들기를 취소했어요");
+          ? "다른 화면으로 넘어가서 저장을 멈췄어요. 이 화면에서 다시 눌러주세요"
+          : "저장을 취소했어요");
         return;
       }
       var type=rec.mimeType||mime||"video/webm";
       var ext=type.indexOf("mp4")>=0?"mp4":"webm";
       fixRecordedDuration(new Blob(chunks,{type:type}),dur,ext)
       .then(function(blob){
-        if(resultURL)URL.revokeObjectURL(resultURL);
-        resultURL=URL.createObjectURL(blob);
-        $("resultVideo").src=resultURL;
-        var dl=$("downloadBtn");
-        dl.href=resultURL;
-        dl.download=(titleText().replace(/[\\/:*?"<>|]/g,"")||"추억영상")+"."+ext;
-        resultBlob=blob; resultName=dl.download;
-        var canShare=false;
-        try{
-          canShare=!!(navigator.canShare&&navigator.share&&
-            navigator.canShare({files:[new File([blob],resultName,{type:type})]}));
-        }catch(e){canShare=false}
-        $("shareBtn").hidden=!canShare;
-        $("resultNote").textContent=(canShare
-            ? "아래에서 바로 재생해 보고, 저장·공유 버튼으로 사진첩에 저장하거나 인스타로 바로 보내보세요. ("
-            : "아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요. (")+
-          ext.toUpperCase()+" 파일, "+fmtBytes(blob.size)+")"+
-          (ext==="webm"?" 인스타에 안 올라가면 크롬·사파리 최신 버전으로 다시 만들어보세요.":"")+
-          (state.music==="none"?" 인스타에 올릴 때 음악을 추가하면 돼요.":"");
-        $("resultBox").classList.add("show");
-        $("resultBox").scrollIntoView({behavior:"smooth",block:"center"});
-        toast("추억 영상이 완성됐어요!");
+        /* one tap on 영상 저장하기 goes all the way: the finished
+           video downloads by itself, no second save/share step */
+        var name=(titleText().replace(/[\\/:*?"<>|]/g,"")||"추억영상")+"."+ext;
+        var url=URL.createObjectURL(blob);
+        var a=document.createElement("a");
+        a.href=url; a.download=name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function(){URL.revokeObjectURL(url)},60000);
+        toast("짜잔! 영상이 저장됐어요 ("+ext.toUpperCase()+", "+fmtBytes(blob.size)+")"+
+          (ext==="webm"?" 인스타에 안 올라가면 크롬·사파리 최신 버전으로 다시 저장해보세요.":"")+
+          (state.music==="none"?" 인스타에 올릴 때 음악을 추가하면 돼요.":""),6000);
       });
     };
     rec.start(500);
@@ -3667,7 +3611,7 @@ $("makeBtn").addEventListener("click",function(){
       syncVideos(Math.min(t,dur-0.01));
       var pct=Math.min(100,Math.round(t/dur*100));
       $("progressFill").style.width=pct+"%";
-      $("progressMsg").textContent="영상을 만들고 있어요… "+pct+"% (약 "+
+      $("progressMsg").textContent="영상을 저장하고 있어요… "+pct+"% (약 "+
         fmtDur(Math.max(0,dur-t))+" 남음) · 이 화면을 그대로 두세요";
       requestAnimationFrame(tick);
     })(t0);
