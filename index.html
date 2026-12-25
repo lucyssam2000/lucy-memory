@@ -3318,6 +3318,220 @@ function pickMime(){
     if(MediaRecorder.isTypeSupported(list[i]))return list[i];
   return "";
 }
+/* MediaRecorder leaves the container's duration blank or wrong, so
+   players like the phone gallery show a bogus total (00:06 / 00:03)
+   even though the video itself is complete. Write the real timeline
+   length into the MP4/WebM headers before handing the file over.
+   Any parse surprise returns null and the original file is kept. */
+function patchMp4Duration(bytes,dur){
+  var dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  function typeAt(o){
+    return String.fromCharCode(bytes[o],bytes[o+1],bytes[o+2],bytes[o+3]);
+  }
+  var mvScale=0,boxes=[],unsafeInsert=false,mvex=null,moov=null;
+  function walk(start,end){
+    var o=start;
+    while(o+8<=end){
+      var size=dv.getUint32(o),type=typeAt(o+4),head=8;
+      if(size===1){size=Number(dv.getBigUint64(o+8));head=16;}
+      else if(size===0){size=end-o;}
+      if(size<head||o+size>end)return false;
+      var box={type:type,start:o,size:size,head:head};
+      boxes.push(box);
+      if(type==="moov")moov=box;
+      if(type==="mvex")mvex=box;
+      if(type==="mvhd")mvScale=dv.getUint32(o+head+(bytes[o+head]===1?20:12));
+      /* absolute fragment/chunk offsets would break if we insert */
+      if(type==="tfhd"&&(dv.getUint32(o+head)&1))unsafeInsert=true;
+      if((type==="stco"||type==="co64")&&dv.getUint32(o+head+4)>0)
+        unsafeInsert=true;
+      if(["moov","trak","mdia","mvex","edts","moof","traf"].indexOf(type)>=0){
+        if(!walk(o+head,o+size))return false;
+      }
+      o+=size;
+    }
+    return o===end;
+  }
+  if(!walk(0,bytes.length)||!mvScale||!moov)return null;
+  var hasMehd=false;
+  boxes.forEach(function(b){
+    var c=b.start+b.head,v=bytes[c];
+    if(b.type==="mvhd"){
+      if(v===1)dv.setBigUint64(c+24,BigInt(Math.round(dur*mvScale)));
+      else dv.setUint32(c+16,Math.round(dur*mvScale));
+    }else if(b.type==="tkhd"){
+      if(v===1)dv.setBigUint64(c+28,BigInt(Math.round(dur*mvScale)));
+      else dv.setUint32(c+20,Math.round(dur*mvScale));
+    }else if(b.type==="mdhd"){
+      var scale=dv.getUint32(c+(v===1?20:12));
+      if(v===1)dv.setBigUint64(c+24,BigInt(Math.round(dur*scale)));
+      else dv.setUint32(c+16,Math.round(dur*scale));
+    }else if(b.type==="mehd"){
+      hasMehd=true;
+      if(v===1)dv.setBigUint64(c+4,BigInt(Math.round(dur*mvScale)));
+      else dv.setUint32(c+4,Math.round(dur*mvScale));
+    }else if(b.type==="elst"){
+      var n=dv.getUint32(c+4),p=c+8,i;
+      for(i=0;i<n;i++){
+        if(v===1){dv.setBigUint64(p,BigInt(Math.round(dur*mvScale)));p+=20;}
+        else{dv.setUint32(p,Math.round(dur*mvScale));p+=12;}
+      }
+    }
+  });
+  if(hasMehd||!mvex||unsafeInsert)return bytes;
+  /* no fragment-duration box: add one at the front of mvex.
+     Fragment offsets in these files are relative to each moof,
+     so shifting the fragments by 16 bytes is safe (checked above). */
+  var at=mvex.start+mvex.head,out=new Uint8Array(bytes.length+16);
+  out.set(bytes.subarray(0,at),0);
+  out.set(bytes.subarray(at),at+16);
+  var odv=new DataView(out.buffer);
+  odv.setUint32(at,16);
+  out.set([0x6d,0x65,0x68,0x64],at+4); /* "mehd" */
+  odv.setUint32(at+12,Math.round(dur*mvScale));
+  if(mvex.head===8)odv.setUint32(mvex.start,mvex.size+16);
+  else odv.setBigUint64(mvex.start+8,BigInt(mvex.size+16));
+  if(moov.head===8)odv.setUint32(moov.start,moov.size+16);
+  else odv.setBigUint64(moov.start+8,BigInt(moov.size+16));
+  return out;
+}
+function patchWebmDuration(bytes,dur){
+  function vintWidth(o){
+    var b=bytes[o],w=1;
+    if(!b)return 0;
+    while(!(b&0x80)){b<<=1;w++;}
+    return w;
+  }
+  function readId(o){
+    var w=vintWidth(o),id=0,i;
+    if(!w||w>4||o+w>bytes.length)return null;
+    for(i=0;i<w;i++)id=id*256+bytes[o+i];
+    return {id:id,width:w};
+  }
+  function readSize(o){
+    var w=vintWidth(o),val=0,i;
+    if(!w||w>8||o+w>bytes.length)return null;
+    val=bytes[o]&(0xff>>w);
+    for(i=1;i<w;i++)val=val*256+bytes[o+i];
+    return {value:val,width:w,unknown:val===Math.pow(2,7*w)-1};
+  }
+  function writeSize(o,w,val){
+    var i;
+    for(i=w-1;i>=0;i--){bytes[o+i]=val%256;val=Math.floor(val/256);}
+    bytes[o]|=0x80>>(w-1);
+  }
+  /* top level: EBML header, then Segment */
+  var o=0,seg=null,info=null,seekHead=null;
+  while(o<bytes.length){
+    var id=readId(o);if(!id)return null;
+    var sz=readSize(o+id.width);if(!sz)return null;
+    var content=o+id.width+sz.width;
+    if(id.id===0x18538067){ /* Segment */
+      seg={start:content,sizeOff:o+id.width,sizeWidth:sz.width,
+           size:sz.unknown?null:sz.value,
+           end:sz.unknown?bytes.length:Math.min(bytes.length,content+sz.value)};
+      break;
+    }
+    if(sz.unknown)return null;
+    o=content+sz.value;
+  }
+  if(!seg)return null;
+  o=seg.start;
+  while(o<seg.end){
+    var cid=readId(o);if(!cid)return null;
+    var csz=readSize(o+cid.width);if(!csz)return null;
+    var cstart=o+cid.width+csz.width;
+    if(cid.id===0x1f43b675)break; /* Cluster: header part is over */
+    if(!csz.unknown){
+      if(cid.id===0x1549a966) /* Info */
+        info={start:cstart,end:cstart+csz.value,sizeOff:o+cid.width,
+              sizeWidth:csz.width,size:csz.value};
+      if(cid.id===0x114d9b74) /* SeekHead */
+        seekHead={start:cstart,end:cstart+csz.value};
+      o=cstart+csz.value;
+    }else break;
+  }
+  if(!info||info.end>bytes.length)return null;
+  var timecodeScale=1000000,durEl=null;
+  o=info.start;
+  while(o<info.end){
+    var iid=readId(o);if(!iid)return null;
+    var isz=readSize(o+iid.width);if(!isz||isz.unknown)return null;
+    var istart=o+iid.width+isz.width,i;
+    if(iid.id===0x2ad7b1){ /* TimecodeScale */
+      timecodeScale=0;
+      for(i=0;i<isz.value;i++)timecodeScale=timecodeScale*256+bytes[istart+i];
+      if(!timecodeScale)return null;
+    }
+    if(iid.id===0x4489)durEl={start:istart,width:isz.value}; /* Duration */
+    o=istart+isz.value;
+  }
+  var value=dur*1e9/timecodeScale;
+  var dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(durEl){
+    if(durEl.width===8)dv.setFloat64(durEl.start,value);
+    else if(durEl.width===4)dv.setFloat32(durEl.start,value);
+    else return null;
+    return bytes;
+  }
+  /* no Duration element: insert one at the end of Info, growing the
+     Info/Segment sizes and shifting SeekHead positions to match */
+  var insLen=11,at=info.end;
+  if(info.size+insLen>=Math.pow(2,7*info.sizeWidth)-1)return null;
+  if(seg.size!==null&&seg.size+insLen>=Math.pow(2,7*seg.sizeWidth)-1)
+    return null;
+  var seekFixes=[];
+  if(seekHead){
+    o=seekHead.start;
+    while(o<seekHead.end){
+      var sid=readId(o);if(!sid)return null;
+      var ssz=readSize(o+sid.width);if(!ssz||ssz.unknown)return null;
+      var sstart=o+sid.width+ssz.width;
+      if(sid.id===0x4dbb){ /* Seek */
+        var p=sstart,send=sstart+ssz.value;
+        while(p<send){
+          var pid=readId(p);if(!pid)return null;
+          var psz=readSize(p+pid.width);if(!psz||psz.unknown)return null;
+          var pstart=p+pid.width+psz.width;
+          if(pid.id===0x53ac){ /* SeekPosition, relative to Segment */
+            var pos=0,i2;
+            for(i2=0;i2<psz.value;i2++)pos=pos*256+bytes[pstart+i2];
+            if(seg.start+pos>=at){
+              if(pos+insLen>=Math.pow(256,psz.value))return null;
+              seekFixes.push({off:pstart,width:psz.value,pos:pos+insLen});
+            }
+          }
+          p=pstart+psz.value;
+        }
+      }
+      o=sstart+ssz.value;
+    }
+  }
+  var out=new Uint8Array(bytes.length+insLen);
+  out.set(bytes.subarray(0,at),0);
+  out.set(bytes.subarray(at),at+insLen);
+  out.set([0x44,0x89,0x88],at); /* Duration, 8-byte float */
+  new DataView(out.buffer).setFloat64(at+3,value);
+  bytes=out;
+  writeSize(info.sizeOff,info.sizeWidth,info.size+insLen);
+  if(seg.size!==null)writeSize(seg.sizeOff,seg.sizeWidth,seg.size+insLen);
+  seekFixes.forEach(function(f){
+    var val=f.pos,i;
+    for(i=f.width-1;i>=0;i--){bytes[f.off+i]=val%256;val=Math.floor(val/256);}
+  });
+  return bytes;
+}
+function fixRecordedDuration(blob,dur,ext){
+  if(!blob.arrayBuffer)return Promise.resolve(blob);
+  return blob.arrayBuffer().then(function(buf){
+    var out=null;
+    try{
+      out=ext==="mp4"?patchMp4Duration(new Uint8Array(buf),dur)
+                     :patchWebmDuration(new Uint8Array(buf),dur);
+    }catch(e){out=null;}
+    return out?new Blob([out],{type:blob.type}):blob;
+  }).catch(function(){return blob;});
+}
 var resultURL=null, resultBlob=null, resultName="", wakeLock=null;
 $("cancelBtn").addEventListener("click",function(){state.cancel=true});
 /* phones: the share sheet is how a video reaches the photo album or
@@ -3409,29 +3623,31 @@ $("makeBtn").addEventListener("click",function(){
       }
       var type=rec.mimeType||mime||"video/webm";
       var ext=type.indexOf("mp4")>=0?"mp4":"webm";
-      var blob=new Blob(chunks,{type:type});
-      if(resultURL)URL.revokeObjectURL(resultURL);
-      resultURL=URL.createObjectURL(blob);
-      $("resultVideo").src=resultURL;
-      var dl=$("downloadBtn");
-      dl.href=resultURL;
-      dl.download=(titleText().replace(/[\\/:*?"<>|]/g,"")||"추억영상")+"."+ext;
-      resultBlob=blob; resultName=dl.download;
-      var canShare=false;
-      try{
-        canShare=!!(navigator.canShare&&navigator.share&&
-          navigator.canShare({files:[new File([blob],resultName,{type:type})]}));
-      }catch(e){canShare=false}
-      $("shareBtn").hidden=!canShare;
-      $("resultNote").textContent=(canShare
-          ? "아래에서 바로 재생해 보고, 저장·공유 버튼으로 사진첩에 저장하거나 인스타로 바로 보내보세요. ("
-          : "아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요. (")+
-        ext.toUpperCase()+" 파일, "+fmtBytes(blob.size)+")"+
-        (ext==="webm"?" 인스타에 안 올라가면 크롬·사파리 최신 버전으로 다시 만들어보세요.":"")+
-        (state.music==="none"?" 인스타에 올릴 때 음악을 추가하면 돼요.":"");
-      $("resultBox").classList.add("show");
-      $("resultBox").scrollIntoView({behavior:"smooth",block:"center"});
-      toast("추억 영상이 완성됐어요!");
+      fixRecordedDuration(new Blob(chunks,{type:type}),dur,ext)
+      .then(function(blob){
+        if(resultURL)URL.revokeObjectURL(resultURL);
+        resultURL=URL.createObjectURL(blob);
+        $("resultVideo").src=resultURL;
+        var dl=$("downloadBtn");
+        dl.href=resultURL;
+        dl.download=(titleText().replace(/[\\/:*?"<>|]/g,"")||"추억영상")+"."+ext;
+        resultBlob=blob; resultName=dl.download;
+        var canShare=false;
+        try{
+          canShare=!!(navigator.canShare&&navigator.share&&
+            navigator.canShare({files:[new File([blob],resultName,{type:type})]}));
+        }catch(e){canShare=false}
+        $("shareBtn").hidden=!canShare;
+        $("resultNote").textContent=(canShare
+            ? "아래에서 바로 재생해 보고, 저장·공유 버튼으로 사진첩에 저장하거나 인스타로 바로 보내보세요. ("
+            : "아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요. (")+
+          ext.toUpperCase()+" 파일, "+fmtBytes(blob.size)+")"+
+          (ext==="webm"?" 인스타에 안 올라가면 크롬·사파리 최신 버전으로 다시 만들어보세요.":"")+
+          (state.music==="none"?" 인스타에 올릴 때 음악을 추가하면 돼요.":"");
+        $("resultBox").classList.add("show");
+        $("resultBox").scrollIntoView({behavior:"smooth",block:"center"});
+        toast("추억 영상이 완성됐어요!");
+      });
     };
     rec.start(500);
     var delay=ac?Math.max(0,(music.startAt-ac.currentTime)*1000):0;
