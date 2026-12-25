@@ -258,15 +258,17 @@
     transition:transform .3s,opacity .3s;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
   .toast.show{transform:translate(-50%,0);opacity:1}
   /* undo / redo: two round arrow icons at the right end of the
-     "3 영상 저장하기" title row */
-  .undo-redo{margin-left:auto;display:flex;gap:8px;flex:none}
-  .undo-redo button{width:46px;height:46px;border-radius:50%;padding:0;
-    display:grid;place-items:center;background:#fff;border:3px solid #ffb3cd;
-    color:#c24d7c;box-shadow:0 4px 0 rgba(255,143,184,.55)}
-  .undo-redo button svg{display:block}
-  .undo-redo button:active:not(:disabled){transform:translateY(3px);
+     "1 사진·동영상 넣기" and "3 영상 저장하기" title rows,
+     sitting a touch below the title line */
+  .undo-redo{margin-left:auto;display:flex;gap:7px;flex:none;
+    transform:translateY(6px)}
+  .undo-redo button{width:40px;height:40px;border-radius:50%;padding:0;
+    display:grid;place-items:center;background:#fff;border:2.5px solid #ffb3cd;
+    color:#c24d7c;box-shadow:0 3px 0 rgba(255,143,184,.55)}
+  .undo-redo button svg{display:block;width:20px;height:20px}
+  .undo-redo button:active:not(:disabled){transform:translateY(2px);
     box-shadow:0 1px 0 rgba(255,143,184,.55)}
-  .undo-redo button:disabled{opacity:.32;box-shadow:0 4px 0 rgba(255,179,205,.35)}
+  .undo-redo button:disabled{opacity:.32;box-shadow:0 3px 0 rgba(255,179,205,.35)}
   body.making .undo-redo button{opacity:.32;pointer-events:none}
   .foot{text-align:center;color:#c09aa6;font-size:14px;margin-top:34px;line-height:1.7}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -526,8 +528,9 @@
     .modal .mbtns{gap:8px;margin-top:10px}
     .modal .mbtns .big-btn{font-size:15px;padding:10px 6px;min-height:48px}
     .toast{font-size:14px;padding:11px 16px}
-    .undo-redo{gap:6px}
-    .undo-redo button{width:42px;height:42px;border-width:2.5px}
+    .undo-redo{gap:6px;transform:translateY(5px)}
+    .undo-redo button{width:36px;height:36px;border-width:2.5px}
+    .undo-redo button svg{width:18px;height:18px}
     .foot{font-size:12px;margin-top:22px}
     input[type="range"]::-webkit-slider-thumb{width:24px;height:24px;border-width:3px;margin-top:-7px}
     input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-width:3px}
@@ -558,7 +561,16 @@
 
   <!-- 01 넣기 -->
   <section class="card" aria-labelledby="h-photos">
-    <div class="card-head"><span class="num">1</span><h2 id="h-photos">사진·동영상 넣기</h2></div>
+    <div class="card-head"><span class="num">1</span><h2 id="h-photos">사진·동영상 넣기</h2>
+      <div class="undo-redo">
+        <button type="button" class="undo-btn" aria-label="되돌리기" title="되돌리기" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 017 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="redo-btn" aria-label="다시하기" title="다시하기" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 14l5-5-5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9h-9a7 7 0 00-7 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
 
     <button type="button" class="drop" id="dropBtn" style="margin-top:16px">
       <span class="plus" aria-hidden="true">
@@ -686,10 +698,10 @@
   <section class="card" aria-labelledby="h-make">
     <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 저장하기</h2>
       <div class="undo-redo">
-        <button type="button" id="undoBtn" aria-label="되돌리기" title="되돌리기" disabled>
+        <button type="button" class="undo-btn" aria-label="되돌리기" title="되돌리기" disabled>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 017 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
         </button>
-        <button type="button" id="redoBtn" aria-label="다시하기" title="다시하기" disabled>
+        <button type="button" class="redo-btn" aria-label="다시하기" title="다시하기" disabled>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 14l5-5-5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9h-9a7 7 0 00-7 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
         </button>
       </div>
@@ -886,19 +898,19 @@ function undoSnapshotKey(snap){
   });
 }
 function updateUndoBtn(){
-  var btn=$("undoBtn"), rbtn=$("redoBtn");
+  /* both arrow pairs (step 1 and step 3 title rows) stay in sync */
   var top=undoStack[undoStack.length-1];
   var rtop=redoStack[redoStack.length-1];
-  if(btn){
+  Array.prototype.forEach.call(document.querySelectorAll(".undo-btn"),function(btn){
     btn.disabled=!top;
     btn.title=top?top.label+" 되돌리기":"되돌리기";
     btn.setAttribute("aria-label",btn.title);
-  }
-  if(rbtn){
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".redo-btn"),function(rbtn){
     rbtn.disabled=!rtop;
     rbtn.title=rtop?rtop.label+" 다시하기":"다시하기";
     rbtn.setAttribute("aria-label",rbtn.title);
-  }
+  });
 }
 /* call after a change, with the snapshot taken just before it;
    unchanged work records nothing */
@@ -1035,8 +1047,12 @@ function applyHistory(isRedo){
   saveDraftMeta();
   toast((isRedo?"다시 했어요 · ":"되돌렸어요 · ")+entry.label);
 }
-$("undoBtn").addEventListener("click",function(){applyHistory(false)});
-$("redoBtn").addEventListener("click",function(){applyHistory(true)});
+Array.prototype.forEach.call(document.querySelectorAll(".undo-btn"),function(btn){
+  btn.addEventListener("click",function(){applyHistory(false)});
+});
+Array.prototype.forEach.call(document.querySelectorAll(".redo-btn"),function(btn){
+  btn.addEventListener("click",function(){applyHistory(true)});
+});
 document.addEventListener("keydown",function(e){
   if(!(e.ctrlKey||e.metaKey))return;
   var key=(e.key||"").toLowerCase();
