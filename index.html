@@ -629,7 +629,7 @@
       <span class="label fit-label" id="clipLabel">동영상 소리</span>
       <div class="chips" id="clipChips" role="group" aria-labelledby="clipLabel">
         <button type="button" class="chip mint" data-clip="voice" aria-pressed="true">목소리 살리기<small>동영상에선 음악이 꺼져요</small></button>
-        <button type="button" class="chip mint" data-clip="duck" aria-pressed="false">음악 살짝 깔기<small>동영상에선 음악이 아주 작아져요</small></button>
+        <button type="button" class="chip mint" data-clip="duck" aria-pressed="false">음악 살짝 깔기<small>동영상에선 음악이 작게 깔려요</small></button>
         <button type="button" class="chip mint" data-clip="music" aria-pressed="false">음악만<small>동영상 소리는 안 나와요</small></button>
       </div>
       <div class="insta-tip"><b>인스타 릴스 팁</b> · 인기 음악은 <b>음악 없음</b>으로 저장한 뒤 인스타에서 추가하세요.</div>
@@ -3110,7 +3110,11 @@ function startSessionAudio(ac,buffer,dur,forRecording){
   var musicHandle=buffer?startFileMusic(ac,buffer,dur,[input],null,{
     startAt:startAt,
     duckWindows:duckWindows(),
-    duckLevel:(state.clipAudio==="voice")?0:0.07,
+    /* "살짝 깔기" keeps the music clearly audible under the clip:
+       the built-in tracks sit around -18dB mean, so the old 0.07
+       (-23dB more) buried it below audibility on a phone speaker.
+       0.28 is about -11dB: under the voices, but plainly there. */
+    duckLevel:(state.clipAudio==="voice")?0:0.28,
     level:state.musicVol/100
   }):null;
   var session={
