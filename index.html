@@ -8,7 +8,7 @@
 <title>추억 영상 만들기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Single+Day&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
@@ -71,6 +71,7 @@
     display:grid;place-items:center;box-shadow:0 6px 0 #e7548c}
   .drop strong{font-weight:800;font-size:23px;letter-spacing:-.01em;color:#e7548c}
   .drop small{font-size:15px;color:#a87b8a;line-height:1.5;text-align:center}
+  .drop small b{color:#e7548c;font-weight:800}
   .add-progress{display:none;margin-top:16px}
   .add-progress.show{display:block}
   .add-progress .track{height:22px;border-radius:999px;background:#ffe9f2;border:3px solid #ffd3e2;overflow:hidden}
@@ -121,8 +122,8 @@
   .field>label,.field>.label{display:block;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#5b3a44;margin-bottom:10px}
   .field .hint{font-size:14px;color:#a87b8a;margin-left:8px}
   .text-input{width:100%;border:3px solid #ffd9e6;background:#fffafc;border-radius:18px;
-    padding:15px 18px;font-family:"Single Day","Noto Sans KR",sans-serif;
-    font-size:22px;letter-spacing:.01em;color:#5b3a44;min-height:58px}
+    padding:15px 18px;font-family:inherit;font-weight:700;
+    font-size:20px;letter-spacing:-.01em;color:#5b3a44;min-height:58px}
   .text-input::placeholder{color:#d3a9b8}
   .two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
   @media(max-width:720px){.two-col{grid-template-columns:1fr;gap:0}}
@@ -274,8 +275,26 @@
     background:rgba(255,255,255,.92);color:#c24d7c;border:2px solid #ffd3e2;border-radius:999px;
     padding:7px 16px;font-size:13.5px;font-weight:700;line-height:1.4;text-align:center;
     pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;
-    box-shadow:0 6px 16px rgba(140,60,95,.18);display:none}
+    box-shadow:0 6px 16px rgba(140,60,95,.18);display:none;font-family:inherit}
   .edit-overlay.show{display:block}
+  .edit-overlay.text-mode{pointer-events:auto;cursor:pointer}
+  .edit-overlay.text-mode:active{transform:translateX(-50%) translateY(1px)}
+  canvas#preview.text-cursor{cursor:pointer}
+  /* type straight into the title / ending card on the preview */
+  .text-edit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(86%,520px);z-index:5;background:rgba(255,253,251,.97);
+    border:3px solid #ffd3e2;border-radius:22px;padding:14px 16px 12px;
+    box-shadow:0 18px 40px rgba(140,60,95,.30);
+    display:flex;flex-direction:column;gap:9px}
+  .text-edit[hidden]{display:none}
+  .text-edit label{font-size:14px;font-weight:800;color:#e7548c;text-align:center}
+  .text-edit input{width:100%;border:2px dashed #ff8fb8;background:#fffafc;border-radius:14px;
+    padding:10px 12px;font-family:inherit;font-weight:800;
+    font-size:24px;line-height:1.25;text-align:center;color:#5b3a44;min-height:54px}
+  .text-edit input::placeholder{color:#d3a9b8}
+  .text-edit button{align-self:center;border:0;border-radius:999px;background:#ff5f96;color:#fff;
+    font-size:16px;font-weight:800;padding:10px 30px;min-height:44px;box-shadow:0 4px 0 #d63d72}
+  .text-edit button:active{transform:translateY(2px);box-shadow:0 2px 0 #d63d72}
   .move-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
   .move-row .move-label{font-size:15px;font-weight:700;color:#5b3a44}
   .move-row .ghost-btn{padding:8px 14px;min-height:40px;font-size:14.5px}
@@ -412,7 +431,7 @@
     .field{margin-top:14px}
     .field>label,.field>.label{font-size:15.5px;margin-bottom:7px}
     .field .hint{font-size:12px}
-    .text-input{border-width:2px;border-radius:14px;padding:10px 14px;font-size:19px;min-height:46px}
+    .text-input{border-width:2px;border-radius:14px;padding:10px 14px;font-size:17px;min-height:46px}
     .themes{gap:6px}
     .theme{border-width:2px;border-radius:16px;padding:6px 4px 7px}
     .theme .swatch{height:40px;border-radius:10px}
@@ -448,6 +467,10 @@
     .stage{padding:8px;border-width:2px;border-radius:18px}
     canvas#preview{border-radius:12px}
     .edit-overlay{bottom:8px;padding:5px 12px;font-size:12px}
+    .text-edit{width:min(92%,520px);border-width:2px;border-radius:18px;padding:10px 12px 10px;gap:7px}
+    .text-edit label{font-size:13px}
+    .text-edit input{font-size:21px;padding:8px 10px;min-height:48px}
+    .text-edit button{font-size:15px;padding:9px 26px;min-height:42px}
     .edit-bar{margin-top:10px;border-width:2px;border-radius:18px;padding:10px}
     .scene-nav{gap:8px}
     .scene-nav button{width:38px;height:38px;font-size:22px;border-width:2px}
@@ -503,7 +526,6 @@
     <svg class="deco" style="right:7%;bottom:26px" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C7 16.5 3 13.2 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4C18.8 4.5 21 6.4 21 9.3c0 3.9-4 7.2-9 11.7z" fill="#ffc2d6"/></svg>
     <span class="badge">넣고, 딸깍! 그게 끝이에요</span>
     <h1><span class="pink">추억</span> <span class="sun">영상</span> <span class="sky">만들기</span></h1>
-    <p>사진과 동영상을 골라 넣으면, 음악과 함께 부드럽게 넘어가는 <br>예쁜 추억 영상이 뚝딱 만들어져요. 300장도 거뜬해요. <br>생일, 여행, 졸업, 기념일, 이벤트 - 어떤 추억이든 좋아요</p>
     <div class="steps" aria-hidden="true">
       <span><b>1</b>사진·동영상 넣기</span><span><b>2</b>예쁘게 꾸미기</span><span><b>3</b>영상 만들기</span>
     </div>
@@ -519,7 +541,8 @@
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>
       </span>
       <strong>사진·동영상 추가하기</strong>
-      <small><span class="only-mouse">드래그해서 끌어오기</span><span class="only-touch">눌러서 사진첩에서 고르기</span></small>
+      <small><span class="only-mouse">드래그해서 끌어오기</span><span class="only-touch">눌러서 사진첩에서 고르기</span><br>
+      <b>300장</b>까지 한 번에 넣어도 돼요</small>
     </button>
     <input class="sr-only" type="file" id="photoInput" accept="image/*,video/*" multiple aria-label="사진·동영상 파일 고르기">
 
@@ -547,9 +570,8 @@
   <!-- 02 꾸미기 -->
   <section class="card" aria-labelledby="h-deco">
     <div class="card-head"><span class="num n2">2</span><h2 id="h-deco">예쁘게 꾸미기</h2></div>
-    <p class="sub">안 건드려도 예쁘게 나와요. 바꾸고 싶은 것만 골라보세요.</p>
 
-    <div class="two-col">
+    <div class="two-col" style="margin-top:16px">
       <div class="field" style="margin-top:0">
         <label for="titleInput">영상 제목</label>
         <input class="text-input" id="titleInput" type="text" maxlength="40"
@@ -614,7 +636,6 @@
         <button type="button" class="chip mint" data-clip="duck" aria-pressed="false">음악 살짝 깔기<small>동영상에선 음악이 아주 작아져요</small></button>
         <button type="button" class="chip mint" data-clip="music" aria-pressed="false">음악만<small>동영상 소리는 안 나와요</small></button>
       </div>
-      <p class="fit-hint">동영상이 나올 때는 음악이 자동으로 꺼져서 목소리가 또렷하게 들려요. 사진으로 돌아오면 음악이 다시 나와요.</p>
       <div class="insta-tip"><b>인스타 릴스 팁</b> · 인기 음악을 얹고 싶으면 <b>음악 없음</b>으로 저장한 뒤,
         인스타에서 릴스를 올릴 때 음악을 추가하면 돼요. 그게 제일 자연스러워요.</div>
     </div>
@@ -646,20 +667,25 @@
   <!-- 03 만들기 -->
   <section class="card" aria-labelledby="h-make">
     <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 만들기</h2></div>
-    <p class="sub">먼저 미리보기로 확인하고, 마음에 들면 영상으로 저장하세요.</p>
 
-    <div class="stage">
+    <div class="stage" style="margin-top:16px">
       <div class="screen" id="screenBox">
         <canvas id="preview" width="1280" height="720" aria-label="영상 미리보기 화면"></canvas>
-        <span class="edit-overlay" id="editOverlay" aria-hidden="true"></span>
+        <button type="button" class="edit-overlay" id="editOverlay" tabindex="-1" aria-hidden="true"></button>
+        <div class="text-edit" id="textEdit" hidden>
+          <label id="textEditLabel" for="textEditInput">영상 제목</label>
+          <input id="textEditInput" type="text" maxlength="40" autocomplete="off"
+                 enterkeyhint="done" placeholder="글자를 넣어보세요">
+          <button type="button" id="textEditDone">완료</button>
+        </div>
       </div>
     </div>
 
     <div class="edit-bar" id="editBar">
       <div class="scene-nav">
-        <button type="button" id="prevSceneBtn" aria-label="이전 장면" disabled>‹</button>
-        <span class="scene-label" id="sceneLabel">사진을 넣으면 조정할 수 있어요</span>
-        <button type="button" id="nextSceneBtn" aria-label="다음 장면" disabled>›</button>
+        <button type="button" id="prevSceneBtn" aria-label="이전 장면">‹</button>
+        <span class="scene-label" id="sceneLabel">제목 장면</span>
+        <button type="button" id="nextSceneBtn" aria-label="다음 장면">›</button>
       </div>
       <div class="zoom-row">
         <label for="zoomRange">크기 <span style="font-weight:500;color:#a87b8a;font-size:13.5px">(보조)</span></label>
@@ -940,7 +966,7 @@ $("musicVolRange").addEventListener("input",function(){
   if(typeof audioSession!=="undefined"&&audioSession&&audioSession.setLevel)audioSession.setLevel(v);
 });
 $("titleInput").addEventListener("input",function(){state.previewMode="title";drawStatic();updateEditUI();refreshFontsSoon()});
-$("endingInput").addEventListener("input",function(){state.previewMode="title";drawStatic();updateEditUI();refreshFontsSoon()});
+$("endingInput").addEventListener("input",function(){state.previewMode="ending";drawStatic();updateEditUI();refreshFontsSoon()});
 function titleText(){return $("titleInput").value.trim()||"우리들의 추억"}
 function endingText(){return $("endingInput").value.trim()||"함께해서 행복했어요"}
 /* Load every glyph the canvas will draw (title, ending, captions)
@@ -951,8 +977,8 @@ function ensureFonts(){
   state.items.forEach(function(it){if(it.caption)texts.push(it.caption)});
   var sample=texts.join(" ");
   var load=Promise.all([
-    document.fonts.load("400 80px 'Single Day'",sample),
-    document.fonts.load("400 40px 'Noto Sans KR'",sample)
+    document.fonts.load("800 80px 'Noto Sans KR'",sample),
+    document.fonts.load("700 40px 'Noto Sans KR'",sample)
   ]).catch(function(){});
   return Promise.race([load,new Promise(function(r){setTimeout(r,3000)})]);
 }
@@ -2119,23 +2145,31 @@ function wrapText(c,text,maxW){
   });
   return out;
 }
-function fitFont(c,text,maxW,startPx,maxLines){
+function fitFont(c,text,maxW,startPx,maxLines,weight){
   var px=startPx;
   while(px>18){
-    c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+    c.font=(weight||800)+" "+px+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
     if(wrapText(c,text,maxW).length<=(maxLines||3))break;
     px-=5;
   }
   return px;
 }
-function drawBigText(c,text,cx,cy,maxW,startPx,color){
-  var px=fitFont(c,text,maxW,startPx,3);
-  c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+function drawBigText(c,text,cx,cy,maxW,startPx,color,maxH){
+  var px=fitFont(c,text,maxW,startPx,3,800);
+  var lines,lh;
+  while(px>18){
+    c.font="800 "+px+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
+    lines=wrapText(c,text,maxW); lh=px*1.28;
+    if(!maxH||lines.length*lh<=maxH)break;
+    px-=5;
+  }
+  c.font="800 "+px+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
   c.textAlign="center";c.textBaseline="middle";
-  var lines=wrapText(c,text,maxW),lh=px*1.32,y0=cy-(lines.length-1)*lh/2;
+  lines=wrapText(c,text,maxW); lh=px*1.28;
+  var y0=cy-(lines.length-1)*lh/2;
   c.fillStyle=color;
   lines.forEach(function(l,i){
-    c.fillText(l,cx,y0+i*lh+px*0.04);
+    c.fillText(l,cx,y0+i*lh);
   });
   return lines.length*lh;
 }
@@ -2313,12 +2347,12 @@ function drawTitleScene(c,W,H,th,t,dur,isEnding){
     drawPolaroid(c,pics[0].thumbImg,W*0.28,H*0.17,pw2,-0.1);
     if(pics[1])drawPolaroid(c,pics[1].thumbImg,W*0.74,H*0.83,pw2,0.1);
   }
-  var cw=Math.min(W*0.84,min*1.18), ch=min*0.46;
+  var cw=Math.min(W*0.88,min*1.35), ch=min*0.56;
   var cx=W/2, cy=H/2, scale=0.96+0.04*pop;
   c.save();c.translate(cx,cy);c.scale(scale,scale);c.translate(-cx,-cy);
   drawPanel(c,cx-cw/2,cy-ch/2,cw,ch,th,min);
   var text=isEnding?endingText():titleText();
-  drawBigText(c,text,cx,cy,cw*0.78,min*0.112,th.titleInk||th.ink);
+  drawBigText(c,text,cx,cy,cw*0.86,min*0.15,th.titleInk||th.ink,ch*0.84);
   c.restore();
   c.restore();
 }
@@ -2390,10 +2424,10 @@ function drawCaption(c,W,H,th,scene,local){
   var alpha=Math.min(appear,clamp01(remain/0.3));
   if(alpha<=0)return;
   var maxW=f.w*0.82;
-  var px=fitFont(c,text,maxW,min*0.066,2);
-  c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+  var px=fitFont(c,text,maxW,min*0.058,2,700);
+  c.font="700 "+px+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
   var lines=wrapText(c,text,maxW);
-  var lh=px*1.32;
+  var lh=px*1.28;
   var textW=0;
   lines.forEach(function(l){textW=Math.max(textW,c.measureText(l).width)});
   var pw=textW+min*0.12, ph=lines.length*lh+min*0.06;
@@ -2405,7 +2439,7 @@ function drawCaption(c,W,H,th,scene,local){
   rr(c,cx-pw/2,cy-ph/2,pw,ph,ph/2);c.stroke();
   c.textAlign="center";c.textBaseline="middle";c.fillStyle=th.ink;
   lines.forEach(function(l,i){
-    c.fillText(l,cx,cy-(lines.length-1)*lh/2+i*lh+px*0.05);
+    c.fillText(l,cx,cy-(lines.length-1)*lh/2+i*lh);
   });
   c.restore();
 }
@@ -2467,11 +2501,11 @@ function drawItemScene(c,W,H,th,t,list,si,local,forEdit){
 
   /* bottom strip */
   var stripY=H-f.bottom/2-f.pad*0.1;
-  c.font="400 "+Math.round(min*0.046)+"px 'Single Day', 'Noto Sans KR', sans-serif";
+  c.font="700 "+Math.round(min*0.042)+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
   c.textAlign="left";c.textBaseline="middle";c.fillStyle=th.ink;
   var ttl=titleText();
   while(ttl.length>1&&c.measureText(ttl).width>W*0.45)ttl=ttl.slice(0,-1);
-  c.fillText(ttl,f.x,stripY+min*0.004);
+  c.fillText(ttl,f.x,stripY);
   var n=state.items.length;
   if(n>1&&n<=30){
     var dotR=min*0.013, gapD=dotR*3.1, totalW=gapD*(n-1);
@@ -2482,7 +2516,7 @@ function drawItemScene(c,W,H,th,t,list,si,local,forEdit){
       if(i!==scene.index){c.strokeStyle=th.sub;c.lineWidth=2;c.stroke();}
     }
   }else if(n>1){
-    c.font="400 "+Math.round(min*0.04)+"px 'Single Day', 'Noto Sans KR', sans-serif";
+    c.font="700 "+Math.round(min*0.038)+"px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
     c.textAlign="right";c.fillStyle=th.ink;
     c.fillText((scene.index+1)+" / "+n,W-f.x,stripY);
   }
@@ -2551,6 +2585,11 @@ function drawEditScene(){
 function drawStatic(){
   if(state.playing||state.making)return;
   if(state.previewMode==="edit"&&state.items.length&&drawEditScene())return;
+  if(state.previewMode==="ending"){
+    lastSceneIdx=state.items.length+1;
+    drawTitleScene(ctx,canvas.width,canvas.height,state.theme,1.2,END_DUR,true);
+    return;
+  }
   lastSceneIdx=0;drawFrame(1.2);
 }
 function updateEditUI(){
@@ -2560,7 +2599,12 @@ function updateEditUI(){
     ? "사진 전체가 하나도 잘리지 않아요. 남는 공간은 테마 배경으로 채워요. 단체사진 양끝 아이도 다 보여요."
     : "화면을 가득 채워요. 가로 사진을 세로 화면에 넣으면 양옆이 잘릴 수 있어요.";
   var coarse=!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches);
-  $("editHint").textContent=whole
+  var isText=state.previewMode==="title"||state.previewMode==="ending";
+  $("editHint").textContent=isText
+    ? (state.previewMode==="title"
+      ? "제목 장면을 눌러 글자를 바로 바꿔요. › 를 누르면 사진 장면, 마지막 인사까지 넘어가요."
+      : "마지막 인사 장면을 눌러 글자를 바로 바꿔요. ‹ 를 누르면 사진 장면으로 돌아가요.")
+    : whole
     ? (coarse
       ? "사진을 한 손가락으로 끌면 위치, 두 손가락으로 크기를 줄일 수 있어요. 안 건드려도 전체가 다 보여요."
       : "사진을 끌면 위치, 모서리 핸들이나 마우스 휠로 크기를 줄일 수 있어요. 안 건드려도 전체가 다 보여요.")
@@ -2568,23 +2612,35 @@ function updateEditUI(){
       ? "사진을 한 손가락으로 끌면 위치, 두 손가락을 벌리면 크기가 바뀌어요. 안 건드려도 예쁘게 나와요."
       : "사진을 끌면 위치, 모서리 핸들이나 마우스 휠로 크기가 바뀌어요. 안 건드려도 예쁘게 나와요.");
   var overlay=$("editOverlay");
-  overlay.textContent=coarse
+  overlay.textContent=isText
+    ? "눌러서 글자 바로 바꾸기"
+    : coarse
     ? "한 손가락 끌기 = 위치 · 두 손가락 = 크기"
     : "끌기 = 위치 · 모서리 핸들·휠 = 크기";
   overlay.classList.toggle("show",
-    !!it&&state.previewMode==="edit"&&!state.playing&&!state.making);
-  $("sceneLabel").textContent=it
+    (isText||(!!it&&state.previewMode==="edit"))&&
+    !state.playing&&!state.making&&!textEditKind);
+  /* on title / ending scenes the pill itself is the tap target */
+  overlay.classList.toggle("text-mode",isText&&!state.playing&&!state.making);
+  overlay.tabIndex=isText&&!state.playing&&!state.making?0:-1;
+  if(isText&&!state.playing&&!state.making)overlay.removeAttribute("aria-hidden");
+  else overlay.setAttribute("aria-hidden","true");
+  $("sceneLabel").textContent=isText
+    ? (state.previewMode==="title"?"제목 장면":"마지막 인사 장면")
+    : it
     ? "장면 "+(idx+1)+" / "+n
-    : "사진을 넣으면 조정할 수 있어요";
-  $("prevSceneBtn").disabled=n<2;
-  $("nextSceneBtn").disabled=n<2;
+    : "제목 장면";
+  /* scene order: 제목 → 사진 장면들 → 마지막 인사 */
+  $("prevSceneBtn").disabled=state.making;
+  $("nextSceneBtn").disabled=state.making;
   var range=$("zoomRange");
   range.max=whole?"100":"200";
-  range.disabled=!it;
-  $("resetTfBtn").disabled=!it;
+  range.disabled=!it||isText;
+  $("resetTfBtn").disabled=!it||isText;
   /* touch-action:none only while actually editing, so the page can
      still be scrolled past the preview the rest of the time */
   canvas.classList.toggle("editable",!!it&&state.previewMode==="edit");
+  canvas.classList.toggle("text-cursor",isText&&!state.playing&&!state.making);
   var zoom=1;
   if(it){
     zoom=geomFor(it,idx,0.5,itemDur(it),itemAspectSize(it),
@@ -2625,6 +2681,55 @@ function syncVideos(t){
    Editing a scene in the preview: drag to move, pinch / wheel /
    slider to resize. Each scene remembers its own transform.
 ============================================================ */
+/* ---- type straight into the title / ending card ----
+   Tapping the card on the preview opens a text box right on it;
+   typing shows on the card at once and stays in sync with the
+   제목·마지막 인사 inputs in step 2. */
+var textEditKind=null;
+function textSource(kind){return kind==="ending"?$("endingInput"):$("titleInput")}
+function openTextEdit(kind){
+  if(state.making)return;
+  if(state.playing)stopPreview();
+  textEditKind=kind;
+  state.previewMode=kind;
+  var src=textSource(kind), input=$("textEditInput");
+  $("textEditLabel").textContent=kind==="ending"?"마지막 인사 글자 바꾸기":"영상 제목 글자 바꾸기";
+  input.maxLength=kind==="ending"?60:40;
+  input.value=src.value;
+  $("textEdit").hidden=false;
+  drawStatic(); updateEditUI();
+  input.focus();
+  try{input.select()}catch(e){}
+}
+function closeTextEdit(){
+  if(!textEditKind)return;
+  var src=textSource(textEditKind);
+  /* an empty box would fall back to the default words in the video,
+     so put those words back where the user can see them */
+  if(!src.value.trim())
+    src.value=textEditKind==="ending"?"함께해서 행복했어요":"우리들의 추억";
+  textEditKind=null;
+  $("textEdit").hidden=true;
+  drawStatic(); updateEditUI();
+}
+$("textEditInput").addEventListener("input",function(){
+  if(!textEditKind)return;
+  textSource(textEditKind).value=this.value;
+  drawStatic(); refreshFontsSoon();
+});
+$("textEditInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();closeTextEdit();}
+});
+$("textEditInput").addEventListener("blur",function(){
+  setTimeout(function(){
+    if(textEditKind&&document.activeElement!==$("textEditInput"))closeTextEdit();
+  },150);
+});
+$("textEditDone").addEventListener("click",closeTextEdit);
+$("editOverlay").addEventListener("click",function(){
+  if(state.previewMode==="title"||state.previewMode==="ending")
+    openTextEdit(state.previewMode);
+});
 function beginEditFromPlayback(){
   if(state.playing){
     var list=scenes(), si=0;
@@ -2640,17 +2745,32 @@ function beginEditFromPlayback(){
   }
 }
 function stepScene(dir){
-  if(state.making||state.items.length<2)return;
-  beginEditFromPlayback();
-  var idx=(editIndex()+dir+state.items.length)%state.items.length;
-  state.editId=state.items[idx].id;
+  if(state.making)return;
+  closeTextEdit();
+  /* positions: -1 제목, 0..n-1 사진 장면, n 마지막 인사 */
+  var n=state.items.length, pos;
+  if(state.playing){
+    var list=scenes(), si=list.length-1;
+    for(var i=0;i<list.length;i++){
+      if(state.previewT<list[i].start+list[i].dur){si=i;break;}
+    }
+    pos=list[si].type==="title"?-1:(list[si].type==="ending"?n:list[si].index);
+    stopPreview();
+  }else if(state.previewMode==="title")pos=-1;
+  else if(state.previewMode==="ending")pos=n;
+  else pos=Math.max(0,editIndex());
+  var total=n+2;
+  pos=((pos+1+dir)%total+total)%total-1;
+  if(pos<0)state.previewMode="title";
+  else if(pos>=n)state.previewMode="ending";
+  else{state.previewMode="edit";state.editId=state.items[pos].id;}
   updateEditUI(); drawStatic();
 }
 $("prevSceneBtn").addEventListener("click",function(){stepScene(-1)});
 $("nextSceneBtn").addEventListener("click",function(){stepScene(1)});
 $("resetTfBtn").addEventListener("click",function(){
   var it=editItem();
-  if(state.making||!it)return;
+  if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
   beginEditFromPlayback();
   it=editItem();
   if(it.tf)delete it.tf[state.fit];
@@ -2659,7 +2779,7 @@ $("resetTfBtn").addEventListener("click",function(){
 });
 $("zoomRange").addEventListener("input",function(){
   var it=editItem();
-  if(state.making||!it)return;
+  if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
   beginEditFromPlayback();
   it=editItem();
   setZoomAnchor(it,parseInt(this.value,10)/100,null);
@@ -2676,7 +2796,7 @@ function canvasPoint(clientX,clientY){
 }
 canvas.addEventListener("wheel",function(e){
   var it=editItem();
-  if(state.making||!it)return;
+  if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
   e.preventDefault();
   beginEditFromPlayback();
   it=editItem();
@@ -2703,7 +2823,27 @@ function cornerAt(clientX,clientY){
   return null;
 }
 canvas.addEventListener("pointerdown",function(e){
-  if(state.making||!state.items.length)return;
+  if(state.making)return;
+  /* tapping outside the open text box puts it away */
+  if(textEditKind){e.preventDefault();closeTextEdit();return;}
+  if(state.playing){
+    /* tapping the title / ending card while it plays edits its words;
+       tapping a photo scene still drops into position editing */
+    var list=scenes(), si=list.length-1;
+    for(var i=0;i<list.length;i++){
+      if(state.previewT<list[i].start+list[i].dur){si=i;break;}
+    }
+    if(list[si].type!=="item"){
+      e.preventDefault();
+      openTextEdit(list[si].type);
+      return;
+    }
+  }else if(state.previewMode==="title"||state.previewMode==="ending"){
+    e.preventDefault();
+    openTextEdit(state.previewMode);
+    return;
+  }
+  if(!state.items.length)return;
   beginEditFromPlayback();
   updateEditUI(); drawStatic();
   try{canvas.setPointerCapture(e.pointerId)}catch(err){}
@@ -2735,7 +2875,7 @@ canvas.addEventListener("pointerdown",function(e){
 });
 canvas.addEventListener("dblclick",function(){
   var it=editItem();
-  if(state.making||!it)return;
+  if(state.making||!it||(!state.playing&&state.previewMode!=="edit"))return;
   beginEditFromPlayback();
   it=editItem();
   if(it&&it.tf)delete it.tf[state.fit];
@@ -2748,6 +2888,9 @@ canvas.addEventListener("pointermove",function(e){
     if(state.items.length&&state.previewMode==="edit"&&!state.making){
       var hit=cornerAt(e.clientX,e.clientY);
       canvas.style.cursor=hit?hit.corner.cur:"grab";
+    }else if((state.previewMode==="title"||state.previewMode==="ending")&&
+             !state.playing&&!state.making){
+      canvas.style.cursor="pointer";
     }else canvas.style.cursor="";
     return;
   }
@@ -3240,6 +3383,7 @@ function stopPreview(){
 }
 $("previewBtn").addEventListener("click",function(){
   if(state.making)return;
+  closeTextEdit();
   if(state.playing){stopPreview();return}
   if(!state.items.length){
     toast("먼저 사진이나 동영상을 넣어주세요");
@@ -3323,6 +3467,7 @@ $("makeBtn").addEventListener("click",function(){
     toast("이 브라우저에서는 영상 저장이 안 돼요. 크롬·사파리 최신 버전으로 열어주세요");
     return;
   }
+  closeTextEdit();
   stopPreview(); stopListen();
   state.making=true; state.cancel=false; state.cancelHidden=false;
   document.body.classList.add("making");
