@@ -89,6 +89,10 @@
     padding:9px 18px;font-size:15px;font-weight:700;min-height:42px}
   .ghost-btn:active{transform:translateY(2px)}
   .ghost-btn.danger{background:#ff5f96;border-color:#ff5f96;color:#fff}
+  .ghost-btn.new-video-btn{border-color:#a5dcf5;color:#1f7fab}
+  .new-video-row{text-align:center;margin-top:16px}
+  .new-video-row .new-video-btn{font-size:17px;font-weight:800;padding:13px 30px;min-height:52px;border-width:3px}
+  .new-video-note{font-size:14px;color:#a87b8a;line-height:1.55;margin:10px 4px 0}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;
     -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
   @media(max-width:480px){.grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}}
@@ -560,7 +564,7 @@
     <div id="photoArea" hidden>
       <div class="photo-bar">
         <span class="photo-count"><span id="countText">사진 0장</span><span class="opt" id="optText"></span></span>
-        <button type="button" class="ghost-btn" id="clearBtn">전부 지우기</button>
+        <button type="button" class="ghost-btn new-video-btn">+ 새 동영상 만들기</button>
       </div>
       <div class="grid" id="grid"></div>
       <p class="empty-note">꾹 눌러 끌면 순서 변경 · 톡 누르면 자막 넣기</p>
@@ -705,6 +709,11 @@
       </button>
     </div>
 
+    <div class="new-video-row">
+      <button type="button" class="ghost-btn new-video-btn">+ 새 동영상 만들기</button>
+      <p class="new-video-note">영상을 저장해도 지금 작업은 그대로 남아 있어요.<br>완전히 새로 시작할 때만 눌러주세요.</p>
+    </div>
+
     <div class="progress" id="progressBox" role="status">
       <div class="track"><div class="fill" id="progressFill"></div></div>
       <div class="msg" id="progressMsg">영상을 저장하고 있어요…</div>
@@ -713,7 +722,7 @@
 
   </section>
 
-  <p class="foot">사진·동영상·음악과 자동 저장은 이 기기 안에서만 처리돼요.<br>전부 지우기를 누르면 자동 저장도 함께 지워져요.</p>
+  <p class="foot">사진·동영상·음악과 자동 저장은 이 기기 안에서만 처리돼요.<br>새 동영상 만들기를 누르면 자동 저장도 함께 비워져요.</p>
 </div>
 
 <!-- 자막 편집 -->
@@ -802,7 +811,8 @@ function fmtClock(s){
    captions, order, position/size tweaks, title, theme, music
    choice and even a picked music file) is saved into this
    browser's own storage as it changes, and restored on open.
-   Nothing is uploaded anywhere. "전부 지우기" deletes the draft.
+   Nothing is uploaded anywhere. Saving a video never clears the
+   work; only tapping "새 동영상 만들기" starts fresh.
    Settings live in one small record; each photo/clip blob is
    stored separately so a caption edit never rewrites 300 photos.
 ============================================================ */
@@ -1478,31 +1488,63 @@ function removeItem(id){
   refreshBadges(); autoDefaults(); updateSummary(); drawStatic();
   saveDraftMeta(); deleteDraftFiles([id]);
 }
-var clearArmed=false, clearTimer=null;
-$("clearBtn").addEventListener("click",function(){
-  if(!clearArmed){
-    clearArmed=true;
-    this.textContent="정말 전부 지울까요?";
-    this.classList.add("danger");
-    clearTimer=setTimeout(function(){resetClear()},3500);
-    return;
-  }
-  clearTimeout(clearTimer); resetClear();
+/* ---- 새 동영상 만들기 ----
+   Saving a video never clears the work (it may not be liked yet);
+   starting over is this explicit button, in the photo bar and under
+   the save buttons. One tap goes straight to a fresh video — no
+   "정말요?" step. It resets everything — photos, title, theme,
+   music — to the same fresh state the app opens with, and empties
+   the auto-save too. */
+Array.prototype.forEach.call(document.querySelectorAll(".new-video-btn"),
+function(btn){
+  btn.addEventListener("click",function(){
+    if(state.making){toast("영상을 저장하는 중이에요. 끝나면 눌러주세요");return}
+    if(state.adding){toast("사진을 넣는 중이에요. 끝나면 눌러주세요");return}
+    startNewVideo();
+  });
+});
+function startNewVideo(){
+  if(state.playing)stopPreview();
+  stopListen(); closeTextEdit();
+  $("capModal").classList.remove("show");
   var clearedIds=state.items.map(function(it){return it.id});
   state.items.forEach(function(it){
     URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
     if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
     if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
   });
+  if(state.musicFileURL)URL.revokeObjectURL(state.musicFileURL);
   state.items=[]; state.editId=null; state.previewMode="title";
-  renderGrid(); updateSummary(); drawStatic();
-  saveDraftMeta(); deleteDraftFiles(clearedIds);
-  toast("전부 지웠어요");
-  function resetClear(){
-    clearArmed=false;
-    var b=$("clearBtn"); b.textContent="전부 지우기"; b.classList.remove("danger");
-  }
-});
+  state.previewT=0; state.previewMuted=false;
+  state.theme=THEMES[0];
+  Array.prototype.forEach.call(themesBox.children,function(c,i){
+    c.setAttribute("aria-pressed",i===0?"true":"false");
+  });
+  state.sec=3; state.secTouched=false;
+  state.ratio="landscape"; state.fit="fill";
+  state.music="vlog1"; state.musicFile=null; state.musicBuffer=null;
+  state.musicFileURL=null;
+  state.clipAudio="voice"; state.musicVol=85;
+  state.quality="high"; state.qualityTouched=false; state.videoCap=10;
+  $("titleInput").value=""; $("endingInput").value="";
+  setChips("secChips","data-sec",state.sec);
+  setChips("ratioChips","data-ratio",state.ratio);
+  setChips("fitChips","data-fit",state.fit);
+  setChips("qualityChips","data-quality",state.quality);
+  setChips("capChips","data-cap",state.videoCap);
+  setChips("clipChips","data-clip",state.clipAudio);
+  $("musicVolRange").value=state.musicVol;
+  $("musicVolVal").textContent=state.musicVol+"%";
+  buildMusicList();
+  $("musicFileBox").classList.remove("show");
+  $("musicName").textContent="아직 고른 음악이 없어요";
+  resizeCanvas(); renderGrid(); updateSummary(); drawStatic();
+  saveDraftMeta(); deleteDraftFiles(clearedIds.concat(["music"]));
+  toast("새 동영상을 시작해요. 사진을 넣어주세요");
+  window.scrollTo({top:0,behavior:"smooth"});
+  /* remember the top, not the save section, as where work resumes */
+  setTimeout(function(){saveDraftMeta(true)},900);
+}
 
 /* ---- pointer drag (mouse: drag right away · touch: press & hold) ---- */
 grid.addEventListener("contextmenu",function(e){e.preventDefault()});
