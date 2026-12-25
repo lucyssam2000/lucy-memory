@@ -1,8 +1,1853 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>우리의 순간들</title><style>*{box-sizing:border-box}body{margin:0;background:#fff6ed;color:#795b50;font-family:system-ui,sans-serif}main{max-width:850px;margin:auto;padding:24px}header{text-align:center;padding:25px}h1{font-size:38px;margin:8px}section{background:white;border-radius:24px;padding:20px;margin:15px 0;box-shadow:0 5px 20px #a67c5210}button,.pick{display:inline-block;border:0;border-radius:15px;background:#f3c4c9;color:#69484b;padding:13px 18px;font-weight:bold;cursor:pointer;margin:4px}input,select{font:inherit;border:1px solid #e9d9ce;border-radius:10px;padding:10px;max-width:100%}label{display:block;margin:12px 0}canvas{width:100%;border-radius:15px;background:#f6e4d8}#thumbs{display:flex;flex-wrap:wrap;gap:8px}#thumbs img{width:76px;height:76px;object-fit:cover;border-radius:9px}.thumb{position:relative;padding:5px}.thumb img{display:block}.thumb button{position:absolute;right:0;top:0;margin:0;padding:0;width:28px;height:28px;border-radius:50%;background:#795b50;color:white;border:2px solid white;font-size:20px;line-height:20px}.thumb button:disabled{opacity:.4}small{color:#987f72}footer{text-align:center;font-size:11px;opacity:.6}progress{width:100%}</style><main><header>✿ &nbsp; OUR LITTLE MOMENTS &nbsp; ✿<h1>우리의 순간들</h1>함께라서 빛났던 모든 날 ♡<p><small>V4 · 사진 자동 최적화</small></p></header><section><b>01. 소중한 사진을 담아 주세요</b><p><label class="pick">＋ 사진 추가하기<input id="files" type="file" accept="image/*" multiple hidden></label></p><button id="clear" type="button">전체 삭제</button><p><small>사진을 여러 번 추가해도 기존 사진은 유지돼요. 영상용으로 자동 최적화하며 원본은 변경하지 않아요.</small></p><small id="count">선택한 사진이 없어요</small><p><small id="memory"></small></p><div id="thumbs"></div></section><section><b>02. 우리만의 이야기</b><label>영상 제목 <input id="title" value="우리 반의 1년"></label><label>마지막 인사 <input id="ending" value="함께라서 행복했어, 사랑해 ♡"></label><label>테마 <select id="theme"><option value="pink">딸기우유 스크랩북</option><option value="mint">몽글몽글 민트</option><option value="film">추억의 필름</option></select></label><label>사진 한 장당 <select id="duration"><option>2</option><option selected>3</option><option>4</option><option>5</option></select> 초</label><label>배경음악 (선택) <input id="music" type="file" accept="audio/*"></label></section><section><b>03. 추억 영상 만들기</b><p><canvas id="canvas" width="1280" height="720"></canvas></p><button id="preview">▶ 미리보기</button><button id="save">영상 만들고 저장</button><button id="stop">중지</button><progress id="progress" value="0" max="1"></progress><p id="status" aria-live="polite"></p><small>사진은 서버에 업로드되지 않습니다. 저장 형식은 브라우저 지원에 따라 MP4 또는 WebM입니다.</small></section><footer>made with love · Lucy Play · V4</footer></main><script>
-const $=id=>document.getElementById(id),c=$('canvas'),g=c.getContext('2d');let activeImage=null,activeIndex=-1;let photos=[],running=false,loading=false,stop=false;const themes={pink:['#f9e6e5','#9d606a','#f0b9c4'],mint:['#e3f1e8','#507e6a','#a9d4bc'],film:['#302923','#fff1d8','#b99a75']};function draw(i=-1,p=0){let [bg,fg,accent]=themes[$('theme').value];g.fillStyle=bg;g.fillRect(0,0,1280,720);g.fillStyle=accent;for(let j=0;j<20;j++){g.beginPath();g.arc((j*173+37)%1280,(j*113+22)%720,5+j%5,0,7);g.fill()}g.fillStyle=fg;g.textAlign='center';if(i<0||i>=photos.length){g.font='bold 68px sans-serif';g.fillText(i<0?$('title').value:$('ending').value,640,350,1160);g.font='26px sans-serif';g.fillText('✿  OUR LITTLE MOMENTS  ✿',640,420);return}let im=activeImage;if(!im)return;let s=Math.min(1040/im.width,560/im.height);let w=im.width*s,h=im.height*s;g.save();g.translate(640,340);g.rotate(i%2?.012:-.012);g.fillStyle='white';g.shadowColor='#0003';g.shadowBlur=18;g.fillRect(-w/2-15,-h/2-15,w+30,h+55);g.shadowBlur=0;g.drawImage(im,-w/2,-h/2,w,h);g.restore();g.fillStyle=fg;g.font='24px sans-serif';g.fillText(`${i+1} / ${photos.length}  ♡`,640,680)}
-function renderThumbs(){const box=$('thumbs');box.replaceChildren();photos.forEach((photo,i)=>{const wrap=document.createElement('div');wrap.className='thumb';const img=document.createElement('img');img.src=photo.thumb;img.alt=`사진 ${i+1}`;const btn=document.createElement('button');btn.type='button';btn.textContent='×';btn.setAttribute('aria-label',`사진 ${i+1} 삭제`);btn.disabled=running||loading;btn.onclick=()=>{if(running||loading)return;photos.splice(photos.indexOf(photo),1);URL.revokeObjectURL(photo.url);URL.revokeObjectURL(photo.thumb);renderThumbs();draw()};wrap.append(img,btn);box.append(wrap)});$('count').textContent=photos.length?`사진 ${photos.length}장 · 파일 수정일 순서`:'선택한 사진이 없어요';$('memory').textContent=photos.length?`원본 합계 ${(photos.reduce((n,p)=>n+p.original,0)/1048576).toFixed(1)} MB → 영상용 ${(photos.reduce((n,p)=>n+p.bytes,0)/1048576).toFixed(1)} MB (압축 파일 기준)`:'';$('files').disabled=running||loading;$('clear').disabled=running||loading||!photos.length}
-$('clear').onclick=()=>{if(running||loading)return;photos.forEach(p=>{URL.revokeObjectURL(p.url);URL.revokeObjectURL(p.thumb)});photos.length=0;renderThumbs();draw()};function encode(canvas,q){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('사진 변환 실패')),'image/jpeg',q))}
-async function optimize(f){const original=URL.createObjectURL(f);let im=new Image(),cv=document.createElement('canvas'),url,thumb;try{im.src=original;await im.decode();const scale=Math.min(1,1040/im.naturalWidth,560/im.naturalHeight);cv.width=Math.max(1,Math.round(im.naturalWidth*scale));cv.height=Math.max(1,Math.round(im.naturalHeight*scale));let ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0,cv.width,cv.height);const blob=await encode(cv,.88);url=URL.createObjectURL(blob);const t=document.createElement('canvas');t.width=t.height=100;const k=Math.max(100/cv.width,100/cv.height);t.getContext('2d').drawImage(cv,(100-cv.width*k)/2,(100-cv.height*k)/2,cv.width*k,cv.height*k);thumb=URL.createObjectURL(await encode(t,.8));t.width=t.height=1;return {url,thumb,date:f.lastModified,original:f.size,bytes:blob.size}}catch(e){if(url)URL.revokeObjectURL(url);if(thumb)URL.revokeObjectURL(thumb);throw e}finally{im.src='';URL.revokeObjectURL(original);cv.width=cv.height=1}}
-$('files').onchange=async()=>{if(running||loading)return;let fs=[...$('files').files];$('files').value='';loading=true;renderThumbs();let failed=0;try{for(let i=0;i<fs.length;i++){$('status').textContent=`사진 최적화 중 ${i+1}/${fs.length}`;try{photos.push(await optimize(fs[i]))}catch{failed++}await new Promise(r=>setTimeout(r,0))}photos.sort((a,b)=>a.date-b.date)}finally{loading=false;renderThumbs();draw();$('status').textContent=failed?`사진 ${failed}장은 읽지 못했어요. 나머지는 추가했어요.`:'사진 최적화 완료 ♡'}};async function loadFrame(i){if(i===activeIndex&&activeImage)return;if(activeImage)activeImage.src='';activeImage=null;activeIndex=-1;if(i<0||i>=photos.length)return;const im=new Image();im.src=photos[i].url;await im.decode();activeImage=im;activeIndex=i;}
-$('theme').onchange=()=>{if(!running)draw()};$('title').oninput=()=>{if(!running)draw()};$('stop').onclick=()=>stop=true;
-async function run(record){if(running||loading||!photos.length){$('status').textContent='사진을 먼저 선택해 주세요.';return}running=true;renderThumbs();stop=false;let rec,stream,ac,audio,url,chunks=[],done;try{if(record){if(!c.captureStream||!window.MediaRecorder)throw Error('이 브라우저는 영상 저장을 지원하지 않아요. Chrome에서 시도해 주세요.');stream=c.captureStream(30)}if($('music').files[0]){ac=new AudioContext();await ac.resume();audio=new Audio();url=URL.createObjectURL($('music').files[0]);audio.src=url;audio.loop=true;let src=ac.createMediaElementSource(audio);src.connect(ac.destination);if(record){let dest=ac.createMediaStreamDestination();src.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}await audio.play()}if(record){let mime=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));rec=new MediaRecorder(stream,mime?{mimeType:mime}:{});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};done=new Promise(resolve=>rec.onstop=resolve);rec.start(500)}let d=Number($('duration').value)*1000,total=4000+photos.length*d,start=performance.now();for(let i=-1;i<=photos.length&&!stop;i++){await loadFrame(i);draw(i);let span=i<0||i===photos.length?2000:d,begin=performance.now();await new Promise(resolve=>{function frame(now){let elapsed=now-begin;if(stop||elapsed>=span){resolve();return}let t=(i<0?0:2000+i*d)+elapsed;$('progress').value=Math.min(1,t/total);$('status').textContent=`${record?'영상 만드는 중':'미리보기'} ${Math.min(99,Math.floor(t/total*100))}%`;requestAnimationFrame(frame)}requestAnimationFrame(frame)})}if(rec){rec.stop();await done;if(!stop){let type=rec.mimeType||'video/webm',blob=new Blob(chunks,{type}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='우리의 순간들.'+(type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}}$('status').textContent=stop?'중지했어요.':'완료 ♡';$('progress').value=stop?0:1}catch(e){$('status').textContent=e.message}finally{if(rec&&rec.state!=='inactive')rec.stop();stream?.getTracks().forEach(t=>t.stop());audio?.pause();if(url)URL.revokeObjectURL(url);if(ac)await ac.close();if(activeImage)activeImage.src="";activeImage=null;activeIndex=-1;running=false;renderThumbs()}}$('preview').onclick=()=>run(false);$('save').onclick=()=>run(true);renderThumbs();draw();</script></html>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>추억 영상 만들기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Single+Day&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;color:#5b3a44;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    background:
+      radial-gradient(circle at 8% 4%, #ffe3ef 0 90px, transparent 91px),
+      radial-gradient(circle at 94% 10%, #fff3bf 0 110px, transparent 111px),
+      radial-gradient(circle at 88% 62%, #d9f4ff 0 100px, transparent 101px),
+      radial-gradient(circle at 4% 78%, #e4dcff 0 90px, transparent 91px),
+      linear-gradient(180deg,#fff7fa 0%,#fffdf4 52%,#fdf3ff 100%);
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,textarea{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ff8fb8;outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 64px}
+
+  /* ---------- hero ---------- */
+  .hero{text-align:center;padding:18px 8px 8px;position:relative}
+  .hero .badge{display:inline-block;background:#fff;border:2px solid #ffd3e2;color:#e7548c;
+    font-size:14px;font-weight:700;line-height:1.5;padding:6px 16px;border-radius:999px;
+    box-shadow:0 4px 0 #ffd3e2;letter-spacing:.02em}
+  .hero h1{font-weight:800;margin:16px 0 8px;
+    font-size:clamp(40px,7.5vw,60px);line-height:1.15;letter-spacing:-.02em;color:#5b3a44}
+  .hero h1 .pink{color:#ff5f96}
+  .hero h1 .sky{color:#38a8d8}
+  .hero h1 .sun{color:#f5a623}
+  .hero p{margin:0 auto;max-width:580px;font-size:17px;line-height:1.55;color:#8a6470}
+  .hero .deco{position:absolute;pointer-events:none;opacity:.9}
+  .steps{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:20px 0 4px}
+  .steps span{background:#fff;border:2px solid #ffe0ea;border-radius:999px;padding:8px 16px;
+    font-size:15px;font-weight:600;color:#a06a7a}
+  .steps b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;
+    background:#ff7fab;color:#fff;font-size:14px;margin-right:6px;vertical-align:-6px}
+  .steps span:nth-child(2) b{background:#ffb020}
+  .steps span:nth-child(3) b{background:#38a8d8}
+
+  /* ---------- cards ---------- */
+  .card{background:#fffdfb;border:3px solid #ffe0ea;border-radius:30px;
+    padding:26px clamp(18px,4vw,34px) 30px;margin-top:26px;
+    box-shadow:0 10px 0 rgba(255,190,212,.45),0 24px 44px rgba(231,84,140,.10)}
+  .card-head{display:flex;align-items:center;gap:14px;margin-bottom:6px;flex-wrap:wrap}
+  .num{flex:none;width:52px;height:52px;border-radius:18px;display:grid;place-items:center;
+    font-size:24px;font-weight:800;color:#fff;background:#ff7fab;
+    box-shadow:0 5px 0 #e7548c;transform:rotate(-4deg)}
+  .num.n2{background:#ffb020;box-shadow:0 5px 0 #e08e00}
+  .num.n3{background:#38a8d8;box-shadow:0 5px 0 #1f7fab}
+  .card h2{font-weight:800;font-size:clamp(24px,4.5vw,30px);letter-spacing:-.01em;margin:0;color:#5b3a44}
+  .card .sub{margin:2px 0 18px 66px;color:#97707d;font-size:15.5px;line-height:1.5}
+  @media(max-width:560px){.card .sub{margin-left:0}}
+
+  /* ---------- picker ---------- */
+  .drop{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;
+    border:3.5px dashed #ffb3cd;background:linear-gradient(180deg,#fff5f9,#fffaf0);
+    border-radius:24px;padding:34px 18px 28px;color:#c24d7c;transition:transform .15s,background .15s}
+  .drop:hover,.drop.over{background:#ffeef5;transform:translateY(-2px)}
+  .drop .plus{width:72px;height:72px;border-radius:50%;background:#ff7fab;color:#fff;
+    display:grid;place-items:center;box-shadow:0 6px 0 #e7548c}
+  .drop strong{font-weight:800;font-size:23px;letter-spacing:-.01em;color:#e7548c}
+  .drop small{font-size:15px;color:#a87b8a;line-height:1.5;text-align:center}
+  .add-progress{display:none;margin-top:16px}
+  .add-progress.show{display:block}
+  .add-progress .track{height:22px;border-radius:999px;background:#ffe9f2;border:3px solid #ffd3e2;overflow:hidden}
+  .add-progress .fill{height:100%;width:0%;border-radius:999px;
+    background:repeating-linear-gradient(45deg,#ffb020 0 16px,#ffd166 16px 32px);transition:width .15s}
+  .add-progress .msg{text-align:center;font-size:16px;font-weight:700;color:#c47a00;margin-top:8px}
+  .photo-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 2px 12px;flex-wrap:wrap}
+  .photo-count{font-size:18px;font-weight:700;color:#5b3a44}
+  .photo-count b{color:#e7548c;font-size:21px;font-weight:800}
+  .photo-count .opt{display:block;font-size:14px;color:#a87b8a;margin-top:2px}
+  .ghost-btn{background:#fff;border:2px solid #ffd3e2;color:#c24d7c;border-radius:999px;
+    padding:9px 18px;font-size:15px;font-weight:700;min-height:42px}
+  .ghost-btn:active{transform:translateY(2px)}
+  .ghost-btn.danger{background:#ff5f96;border-color:#ff5f96;color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  @media(max-width:480px){.grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}}
+  .thumb{position:relative;border-radius:14px;overflow:hidden;background:#fff;cursor:grab;
+    border:3px solid #fff;box-shadow:0 4px 12px rgba(194,77,124,.16);aspect-ratio:4/3;
+    content-visibility:auto;contain-intrinsic-size:104px 78px;touch-action:pan-y}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+  .thumb .order{position:absolute;top:5px;left:5px;min-width:26px;height:26px;padding:0 7px;
+    border-radius:999px;background:#ff5f96;color:#fff;font-size:13px;font-weight:700;
+    display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.22);pointer-events:none}
+  .thumb .del{position:absolute;top:5px;right:5px;width:30px;height:30px;border:0;border-radius:50%;
+    background:rgba(255,95,150,.95);color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;
+    box-shadow:0 3px 8px rgba(0,0,0,.22);padding:0}
+  .thumb .vbadge{position:absolute;left:5px;bottom:5px;background:rgba(70,30,48,.72);color:#fff;
+    border-radius:999px;padding:3px 9px;font-size:12.5px;font-weight:700;pointer-events:none}
+  .thumb .cap-badge{position:absolute;right:5px;bottom:5px;background:#ffb020;color:#fff;
+    border-radius:999px;padding:3px 9px;font-size:12.5px;font-weight:700;pointer-events:none;
+    box-shadow:0 3px 8px rgba(0,0,0,.2)}
+  .thumb.placeholder{background:#fff0f5;border:3px dashed #ff8fb8;box-shadow:none}
+  .thumb.placeholder>*{visibility:hidden}
+  .drag-clone{position:fixed;z-index:80;pointer-events:none;border-radius:14px;overflow:hidden;
+    border:3px solid #fff;box-shadow:0 22px 44px rgba(140,50,90,.45);margin:0}
+  .drag-clone img{width:100%;height:100%;object-fit:cover;display:block}
+  .empty-note{text-align:center;color:#b08a96;font-size:15px;margin:14px 0 2px;line-height:1.6}
+  .total-box{margin-top:18px;text-align:center;background:linear-gradient(120deg,#fff0f6,#fff8e6);
+    border:3px solid #ffd3e2;border-radius:22px;padding:16px 14px 14px}
+  .total-box .t-label{font-size:15px;font-weight:700;color:#c24d7c}
+  .total-box .t-big{font-size:clamp(34px,6.5vw,48px);font-weight:800;letter-spacing:-.01em;line-height:1.15;color:#5b3a44}
+  .total-box .t-big b{color:#ff5f96;font-weight:800}
+  .total-box .t-break{font-size:15px;color:#97707d;line-height:1.55}
+
+  /* ---------- form ---------- */
+  .field{margin-top:20px}
+  .field>label,.field>.label{display:block;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#5b3a44;margin-bottom:10px}
+  .field .hint{font-size:14px;color:#a87b8a;margin-left:8px}
+  .text-input{width:100%;border:3px solid #ffd9e6;background:#fffafc;border-radius:18px;
+    padding:15px 18px;font-family:"Single Day","Noto Sans KR",sans-serif;
+    font-size:22px;letter-spacing:.01em;color:#5b3a44;min-height:58px}
+  .text-input::placeholder{color:#d3a9b8}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:720px){.two-col{grid-template-columns:1fr;gap:0}}
+  .themes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  @media(max-width:720px){.themes{grid-template-columns:repeat(3,1fr)}}
+  .theme{border:3px solid transparent;border-radius:20px;padding:8px 6px 10px;background:#fff;
+    box-shadow:0 4px 12px rgba(194,77,124,.10);min-height:44px;transition:transform .12s}
+  .theme .swatch{height:58px;border-radius:14px;display:grid;place-items:center;font-size:30px;
+    border:2px solid transparent}
+  .theme .name{display:block;margin-top:8px;font-size:15px;font-weight:600;color:#7a5563}
+  .theme[aria-pressed="true"]{border-color:#ff5f96;transform:translateY(-3px);
+    box-shadow:0 8px 0 rgba(255,143,184,.5)}
+  .theme[aria-pressed="true"] .name{color:#e7548c}
+  .chips{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{border:3px solid #ffd9e6;background:#fff;color:#97707d;border-radius:999px;
+    padding:11px 22px;font-size:16.5px;font-weight:700;min-height:52px;transition:transform .12s}
+  .chip small{display:block;font-size:12px;font-weight:500;margin-top:1px;opacity:.85}
+  .chip[aria-pressed="true"]{background:#ff7fab;border-color:#ff7fab;color:#fff;
+    box-shadow:0 5px 0 #e7548c;transform:translateY(-2px)}
+  .chip.sky[aria-pressed="true"]{background:#38a8d8;border-color:#38a8d8;box-shadow:0 5px 0 #1f7fab}
+  .chip.sun[aria-pressed="true"]{background:#ffb020;border-color:#ffb020;box-shadow:0 5px 0 #e08e00}
+  .chip.mint[aria-pressed="true"]{background:#2fbf8f;border-color:#2fbf8f;box-shadow:0 5px 0 #1d966e}
+
+  /* ---------- music list ---------- */
+  .music-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:720px){.music-list{grid-template-columns:1fr}}
+  .track{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid #ffe0ea;
+    border-radius:20px;padding:10px 12px;transition:border-color .12s,transform .12s}
+  .track.sel{border-color:#ffb020;box-shadow:0 6px 0 rgba(255,176,32,.4);transform:translateY(-2px)}
+  .track .pick{flex:1;text-align:left;background:none;border:0;padding:4px 2px;min-height:48px}
+  .track .tname{display:block;font-size:17px;font-weight:700;color:#5b3a44}
+  .track.sel .tname{color:#d98300}
+  .track .tdesc{display:block;font-size:13.5px;color:#a87b8a;margin-top:1px}
+  .track .play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:#ffb020;color:#fff;
+    display:grid;place-items:center;box-shadow:0 4px 0 #e08e00;padding:0}
+  .track .play:active{transform:translateY(3px);box-shadow:0 1px 0 #e08e00}
+  .track .play.playing{background:#ff5f96;box-shadow:0 4px 0 #d63d72}
+  .music-file{margin-top:12px;display:none;align-items:center;gap:12px;flex-wrap:wrap;
+    background:#fff5f9;border:2px dashed #ffb3cd;border-radius:18px;padding:14px 16px}
+  .music-file.show{display:flex}
+  .music-file .fname{font-size:15px;color:#8a6470;word-break:break-all}
+  .insta-tip{margin-top:14px;background:#f3f9ff;border:2px solid #cdeaff;border-radius:18px;
+    padding:13px 16px;font-size:14.5px;line-height:1.6;color:#4a6b80}
+  .insta-tip b{color:#1f7fab;font-weight:800}
+
+  details.advanced{margin-top:24px;border:3px solid #ffe9f2;border-radius:22px;background:#fffafc;padding:6px 18px 14px}
+  details.advanced summary{font-size:17px;font-weight:700;color:#a06a7a;cursor:pointer;
+    padding:12px 2px;list-style:none}
+  details.advanced summary::-webkit-details-marker{display:none}
+  details.advanced summary::after{content:" ▾";color:#ff8fb8}
+  details.advanced[open] summary::after{content:" ▴"}
+  details.advanced .note{font-size:14px;color:#a87b8a;line-height:1.65;margin-top:14px}
+
+  /* ---------- preview & make ---------- */
+  .stage{background:linear-gradient(180deg,#fff3f7,#fffafc);border-radius:26px;
+    padding:clamp(12px,3vw,24px);border:3px solid #ffe0ea}
+  .screen{position:relative;margin:0 auto;width:100%;max-width:820px}
+  .screen.portrait{max-width:400px}
+  .screen.square{max-width:560px}
+  canvas#preview{width:100%;height:auto;display:block;border-radius:18px;background:#fff;
+    box-shadow:0 16px 36px rgba(140,60,95,.25)}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+  .big-btn{flex:1;min-width:200px;border:0;border-radius:999px;padding:18px 26px;min-height:64px;
+    font-size:21px;font-weight:800;letter-spacing:-.01em;color:#fff;background:#38a8d8;box-shadow:0 7px 0 #1f7fab;
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+  .big-btn:active{transform:translateY(4px);box-shadow:0 3px 0 #1f7fab}
+  .big-btn.make{background:linear-gradient(90deg,#ff5f96,#ff8a5c);box-shadow:0 7px 0 #d63d72;font-size:23px}
+  .big-btn.make:active{box-shadow:0 3px 0 #d63d72}
+  .big-btn:disabled{opacity:.45;pointer-events:none}
+  .summary{text-align:center;margin-top:16px;color:#97707d;font-size:15.5px;line-height:1.6}
+  .summary b{color:#e7548c}
+  .progress{display:none;margin-top:22px}
+  .progress.show{display:block}
+  .progress .track{height:26px;border-radius:999px;background:#ffe9f2;border:3px solid #ffd3e2;overflow:hidden}
+  .progress .fill{height:100%;width:0%;border-radius:999px;
+    background:repeating-linear-gradient(45deg,#ff7fab 0 16px,#ffa4c4 16px 32px);transition:width .2s}
+  .progress .msg{text-align:center;font-size:17px;font-weight:700;color:#c24d7c;margin-top:10px;line-height:1.5}
+  .cancel-row{text-align:center;margin-top:10px}
+  .result{display:none;margin-top:26px;text-align:center}
+  .result.show{display:block}
+  .result h3{font-weight:800;font-size:27px;letter-spacing:-.01em;color:#e7548c;margin:0 0 6px}
+  .result p{color:#97707d;margin:0 0 16px;font-size:15.5px;line-height:1.6}
+  .result video{width:100%;max-width:720px;border-radius:20px;background:#000;
+    box-shadow:0 16px 36px rgba(140,60,95,.28)}
+  .result video.portrait{max-width:380px}
+  .result .btn-row{max-width:720px;margin-left:auto;margin-right:auto}
+  .dl-btn{background:#2fbf8f;box-shadow:0 7px 0 #1d966e}
+  .dl-btn:active{box-shadow:0 3px 0 #1d966e}
+
+  /* ---------- caption modal ---------- */
+  .modal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(91,58,68,.45)}
+  .modal.show{display:flex}
+  .modal .sheet{background:#fffdfb;width:100%;max-width:560px;border-radius:28px 28px 0 0;
+    padding:22px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    box-shadow:0 -18px 44px rgba(91,58,68,.3)}
+  @media(min-width:640px){.modal{align-items:center}.modal .sheet{border-radius:28px}}
+  .modal h3{font-weight:800;font-size:23px;letter-spacing:-.01em;margin:0 0 4px;color:#5b3a44}
+  .modal .msub{color:#97707d;font-size:14.5px;margin:0 0 14px;line-height:1.55}
+  .modal .mimg{width:100%;max-height:240px;object-fit:cover;border-radius:18px;display:block;margin-bottom:14px}
+  .modal .mbtns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .modal .mbtns .big-btn{min-width:130px;font-size:18px;padding:14px 18px;min-height:56px}
+  .modal .save-btn{background:linear-gradient(90deg,#ff5f96,#ff8a5c);box-shadow:0 6px 0 #d63d72}
+  .modal .clear-cap{background:#fff;color:#c24d7c;border:3px solid #ffd3e2;box-shadow:none}
+  .modal .close-cap{background:#fff;color:#97707d;border:3px solid #eee0e6;box-shadow:none}
+
+  .toast{position:fixed;left:50%;bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,80px);background:#5b3a44;color:#fff;border-radius:999px;
+    padding:14px 26px;font-size:16px;font-weight:600;z-index:100;opacity:0;
+    transition:transform .3s,opacity .3s;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  .toast.show{transform:translate(-50%,0);opacity:1}
+  .foot{text-align:center;color:#c09aa6;font-size:14px;margin-top:34px;line-height:1.7}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media(max-width:560px){.chip{padding:10px 16px;font-size:16px}.chips{gap:8px}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <svg class="deco" style="left:2%;top:26px" width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.8 5c2 0 3.4 1.1 4.2 2.4h4C14.8 6.1 16.2 5 18.2 5c3.5 0 5.4 3.6 3.8 6.7C19.5 16.1 12 21 12 21z" fill="#ffb3cd" transform="scale(.92) translate(1,0)"/></svg>
+    <svg class="deco" style="right:3%;top:70px" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="#ffd166"/></svg>
+    <svg class="deco" style="left:6%;bottom:8px" width="38" height="38" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="#a5dcf5"/></svg>
+    <svg class="deco" style="right:7%;bottom:26px" width="42" height="42" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C7 16.5 3 13.2 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4C18.8 4.5 21 6.4 21 9.3c0 3.9-4 7.2-9 11.7z" fill="#ffc2d6"/></svg>
+    <span class="badge">넣고, 딸깍! 그게 끝이에요</span>
+    <h1><span class="pink">추억</span> <span class="sun">영상</span> <span class="sky">만들기</span></h1>
+    <p>사진과 동영상을 골라 넣으면, 음악과 함께 부드럽게 넘어가는<br>예쁜 추억 영상이 뚝딱 만들어져요. 300장도 거뜬해요.<br>생일, 여행, 졸업, 기념일, 이벤트 - 어떤 추억이든 좋아요</p>
+    <div class="steps" aria-hidden="true">
+      <span><b>1</b>사진·동영상 넣기</span><span><b>2</b>예쁘게 꾸미기</span><span><b>3</b>영상 만들기</span>
+    </div>
+  </header>
+
+  <!-- 01 넣기 -->
+  <section class="card" aria-labelledby="h-photos">
+    <div class="card-head"><span class="num">1</span><h2 id="h-photos">사진·동영상 넣기</h2></div>
+    <p class="sub">여러 개를 한 번에 골라도 되고, 나눠서 여러 번 추가해도 돼요. 넣을 때 자동으로 가볍게 줄여드려요.</p>
+
+    <button type="button" class="drop" id="dropBtn">
+      <span class="plus" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>
+      </span>
+      <strong>사진·동영상 추가하기</strong>
+      <small>여기를 눌러 골라주세요 · 사진과 동영상을 섞어도 돼요<br>컴퓨터에서는 끌어다 놓아도 돼요</small>
+    </button>
+    <input class="sr-only" type="file" id="photoInput" accept="image/*,video/*" multiple aria-label="사진·동영상 파일 고르기">
+
+    <div class="add-progress" id="addProgress" role="status">
+      <div class="track"><div class="fill" id="addFill"></div></div>
+      <div class="msg" id="addMsg">가볍게 줄이는 중…</div>
+    </div>
+
+    <div id="photoArea" hidden>
+      <div class="photo-bar">
+        <span class="photo-count"><span id="countText">사진 0장</span><span class="opt" id="optText"></span></span>
+        <button type="button" class="ghost-btn" id="clearBtn">전부 지우기</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="empty-note">끌어서 옮기면 순서가 바뀌어요. (폰에서는 꾹 눌러서 끌어요)<br>
+      사진을 톡 누르면 그 장면에만 자막을 넣을 수 있어요. ✕ 는 지우기예요.</p>
+      <div class="total-box">
+        <div class="t-label">완성 영상 길이</div>
+        <div class="t-big" id="totalBig">0분 0초</div>
+        <div class="t-break" id="totalBreak"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 꾸미기 -->
+  <section class="card" aria-labelledby="h-deco">
+    <div class="card-head"><span class="num n2">2</span><h2 id="h-deco">예쁘게 꾸미기</h2></div>
+    <p class="sub">안 건드려도 예쁘게 나와요. 바꾸고 싶은 것만 골라보세요.</p>
+
+    <div class="two-col">
+      <div class="field" style="margin-top:0">
+        <label for="titleInput">영상 제목</label>
+        <input class="text-input" id="titleInput" type="text" maxlength="40"
+               value="우리들의 추억" placeholder="예) 1학년 6반 추억 영상">
+      </div>
+      <div class="field" style="margin-top:0">
+        <label for="endingInput">마지막 인사</label>
+        <input class="text-input" id="endingInput" type="text" maxlength="60"
+               value="함께해서 행복했어요" placeholder="예) 사랑해요, 우리 반!">
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="themeLabel">테마 고르기</span>
+      <div class="themes" id="themes" role="group" aria-labelledby="themeLabel"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="field">
+        <span class="label" id="secLabel">사진 한 장당 시간</span>
+        <div class="chips" id="secChips" role="group" aria-labelledby="secLabel">
+          <button type="button" class="chip" data-sec="1" aria-pressed="false">1초</button>
+          <button type="button" class="chip" data-sec="2" aria-pressed="false">2초</button>
+          <button type="button" class="chip" data-sec="3" aria-pressed="true">3초</button>
+          <button type="button" class="chip" data-sec="4" aria-pressed="false">4초</button>
+          <button type="button" class="chip" data-sec="5" aria-pressed="false">5초</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label" id="ratioLabel">화면 모양</span>
+        <div class="chips" id="ratioChips" role="group" aria-labelledby="ratioLabel">
+          <button type="button" class="chip sky" data-ratio="landscape" aria-pressed="true">가로 · TV용</button>
+          <button type="button" class="chip sky" data-ratio="portrait" aria-pressed="false">세로 · 릴스용</button>
+          <button type="button" class="chip sky" data-ratio="square" aria-pressed="false">정사각</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="label" id="musicLabel">배경음악 <span class="hint">▶ 를 눌러 미리 들어보세요 · 영상 길이에 맞춰 자동으로 이어져요</span></span>
+      <div class="music-list" id="musicList" role="group" aria-labelledby="musicLabel"></div>
+      <div class="music-file" id="musicFileBox">
+        <button type="button" class="ghost-btn" id="musicPickBtn">음악 파일 고르기</button>
+        <span class="fname" id="musicName">아직 고른 음악이 없어요</span>
+        <input class="sr-only" type="file" id="musicInput" accept="audio/*" aria-label="음악 파일 고르기">
+      </div>
+      <div class="insta-tip"><b>인스타 릴스 팁</b> · 인기 음악을 얹고 싶으면 <b>음악 없음</b>으로 저장한 뒤,
+        인스타에서 릴스를 올릴 때 음악을 추가하면 돼요. 그게 제일 자연스러워요.</div>
+    </div>
+
+    <details class="advanced">
+      <summary>더 세밀하게 (안 열어도 돼요)</summary>
+      <div class="field">
+        <span class="label" id="qualityLabel">영상 화질 · 용량</span>
+        <div class="chips" id="qualityChips" role="group" aria-labelledby="qualityLabel">
+          <button type="button" class="chip mint" data-quality="high" aria-pressed="false">고화질<small id="qHigh"></small></button>
+          <button type="button" class="chip mint" data-quality="normal" aria-pressed="true">보통 · 추천<small id="qNormal"></small></button>
+          <button type="button" class="chip mint" data-quality="light" aria-pressed="false">가볍게<small id="qLight"></small></button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label" id="capLabel">동영상 한 개 길이</span>
+        <div class="chips" id="capChips" role="group" aria-labelledby="capLabel">
+          <button type="button" class="chip sky" data-cap="5" aria-pressed="false">최대 5초</button>
+          <button type="button" class="chip sky" data-cap="10" aria-pressed="true">최대 10초</button>
+          <button type="button" class="chip sky" data-cap="0" aria-pressed="false">원본 그대로</button>
+        </div>
+      </div>
+      <p class="note">사진은 넣을 때 자동으로 크기를 줄여 가볍게 만들어요. 동영상은 영상을 만들 때
+        고른 화질로 다시 압축돼서 용량이 줄어요. 동영상 원래 소리는 나지 않고 배경음악만 나와요.</p>
+    </details>
+  </section>
+
+  <!-- 03 만들기 -->
+  <section class="card" aria-labelledby="h-make">
+    <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 만들기</h2></div>
+    <p class="sub">먼저 미리보기로 확인하고, 마음에 들면 영상으로 저장하세요.</p>
+
+    <div class="stage">
+      <div class="screen" id="screenBox">
+        <canvas id="preview" width="1280" height="720" aria-label="영상 미리보기 화면"></canvas>
+      </div>
+    </div>
+
+    <p class="summary" id="summary">사진을 넣으면 여기에 영상 길이가 나와요.</p>
+
+    <div class="btn-row">
+      <button type="button" class="big-btn" id="previewBtn">
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>
+        <span id="previewBtnText">미리보기</span>
+      </button>
+      <button type="button" class="big-btn make" id="makeBtn">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C7 16.5 3 13.2 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4C18.8 4.5 21 6.4 21 9.3c0 3.9-4 7.2-9 11.7z" fill="#fff"/></svg>
+        추억 영상 만들기
+      </button>
+    </div>
+
+    <div class="progress" id="progressBox" role="status">
+      <div class="track"><div class="fill" id="progressFill"></div></div>
+      <div class="msg" id="progressMsg">영상을 만들고 있어요…</div>
+      <div class="cancel-row"><button type="button" class="ghost-btn" id="cancelBtn">만들기 취소</button></div>
+    </div>
+
+    <div class="result" id="resultBox">
+      <h3>짜잔! 영상이 완성됐어요</h3>
+      <p id="resultNote">아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요.</p>
+      <video id="resultVideo" controls playsinline></video>
+      <div class="btn-row">
+        <a class="big-btn dl-btn" id="downloadBtn" href="#" download="추억영상.mp4">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          영상 저장하기
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">사진·동영상·음악은 이 기기 안에서만 처리되고, 어디에도 올라가지 않아요.<br>
+  저장 형식은 브라우저에 따라 MP4 또는 WebM으로 만들어져요.</p>
+</div>
+
+<!-- 자막 편집 -->
+<div class="modal" id="capModal" role="dialog" aria-modal="true" aria-labelledby="capTitle">
+  <div class="sheet">
+    <h3 id="capTitle">이 장면 자막</h3>
+    <p class="msub">적으면 이 장면 아래쪽에 예쁘게 나와요. 비워두면 자막 없이 지나가요.</p>
+    <img class="mimg" id="capImg" alt="자막을 넣을 장면">
+    <input class="text-input" id="capInput" type="text" maxlength="40" placeholder="예) 우리 반 첫 소풍 날">
+    <div class="mbtns">
+      <button type="button" class="big-btn save-btn" id="capSave">자막 저장</button>
+      <button type="button" class="big-btn clear-cap" id="capClear">자막 지우기</button>
+      <button type="button" class="big-btn close-cap" id="capClose">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+
+/* ---------------- themes & constants ---------------- */
+var THEMES=[
+ {id:"pink", name:"핑크 꽃", symbol:"✿", bg:["#ffeef4","#fff8fa"], main:"#ff5f96", sub:"#ffc7da", accent:"#ff8a5c", ink:"#7a2e4d", shape:"flower"},
+ {id:"sky",  name:"하늘 구름", symbol:"☁", bg:["#e9f6fd","#f8fcff"], main:"#38a8d8", sub:"#bde4f7", accent:"#ffb020", ink:"#1f5b7a", shape:"cloud"},
+ {id:"sun",  name:"노랑 별", symbol:"★", bg:["#fff6d9","#fffdf4"], main:"#f5a623", sub:"#ffe29a", accent:"#ff5f96", ink:"#7a5210", shape:"star"},
+ {id:"mint", name:"민트 숲", symbol:"♣", bg:["#e7f7ee","#f9fdfa"], main:"#2fbf8f", sub:"#b5ecd2", accent:"#ff8a5c", ink:"#166b4d", shape:"leaf"},
+ {id:"dream",name:"보라 꿈", symbol:"☾", bg:["#f1ebfc","#fbf9ff"], main:"#8b6fd8", sub:"#d5c8f5", accent:"#ff7fab", ink:"#4a3680", shape:"moon"},
+ {id:"heart",name:"하트 파티", symbol:"♥", bg:["#ffedf3","#fff9fb"], main:"#e7548c", sub:"#ffc2d6", accent:"#38a8d8", ink:"#7a2447", shape:"heart"}
+];
+var SIZES={
+ landscape:{high:[1920,1080],normal:[1280,720],light:[854,480]},
+ portrait:{high:[1080,1920],normal:[720,1280],light:[480,854]},
+ square:{high:[1440,1440],normal:[1080,1080],light:[720,720]}
+};
+var BITRATE={high:{v:8000000,a:128000},normal:{v:4000000,a:128000},light:{v:1600000,a:96000}};
+var TITLE_DUR=2.6, END_DUR=3.0;
+
+var state={
+  items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape",
+  music:"piano", musicFile:null, musicBuffer:null, musicFileURL:null,
+  quality:"normal", qualityTouched:false, videoCap:10,
+  playing:false, making:false, cancel:false, adding:false
+};
+var uid=0;
+
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t=setTimeout(function(){t.classList.remove("show")},2800);
+}
+function fmtBytes(n){
+  if(n>=1024*1024*1024) return (n/1024/1024/1024).toFixed(1)+"GB";
+  if(n>=1024*1024) return Math.round(n/1024/1024)+"MB";
+  if(n>=1024) return Math.round(n/1024)+"KB";
+  return n+"B";
+}
+function fmtDur(s){
+  s=Math.round(s);
+  return Math.floor(s/60)+"분 "+(s%60)+"초";
+}
+function fmtClock(s){
+  s=Math.round(s);
+  return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+}
+
+/* ---------------- timeline ---------------- */
+function itemDur(it){
+  if(it.kind==="photo") return state.sec;
+  return state.videoCap>0 ? Math.min(it.duration||0,state.videoCap) : (it.duration||0);
+}
+function fadeFor(dur){ return Math.min(0.55, dur*0.35); }
+function scenes(){
+  var list=[{type:"title",dur:TITLE_DUR,start:0}], t=TITLE_DUR;
+  state.items.forEach(function(it,i){
+    var d=Math.max(0.2,itemDur(it));
+    list.push({type:"item",item:it,index:i,dur:d,start:t}); t+=d;
+  });
+  list.push({type:"ending",dur:END_DUR,start:t}); t+=END_DUR;
+  list.total=t;
+  return list;
+}
+function totalDur(){ return scenes().total; }
+function counts(){
+  var p=0,v=0,vt=0;
+  state.items.forEach(function(it){
+    if(it.kind==="photo")p++; else {v++; vt+=itemDur(it);}
+  });
+  return {photos:p,videos:v,videoTime:vt};
+}
+
+/* ---------------- summary / auto defaults ---------------- */
+function setChips(boxId,attr,val){
+  Array.prototype.forEach.call($(boxId).children,function(c){
+    c.setAttribute("aria-pressed", c.getAttribute(attr)===String(val)?"true":"false");
+  });
+}
+function autoDefaults(){
+  var c=counts(), changed=[];
+  if(!state.secTouched){
+    var want=c.photos>=150?1:(c.photos>=70?2:3);
+    if(want!==state.sec){state.sec=want;setChips("secChips","data-sec",want);
+      changed.push("사진이 많아서 한 장당 "+want+"초로 맞췄어요");}
+  }
+  if(!state.qualityTouched){
+    var wantQ=totalDur()>240?"light":"normal";
+    if(wantQ!==state.quality){state.quality=wantQ;setChips("qualityChips","data-quality",wantQ);
+      if(wantQ==="light")changed.push("긴 영상이라 용량을 가볍게 맞췄어요");}
+  }
+  return changed;
+}
+function updateSummary(){
+  var c=counts(), n=state.items.length, dur=totalDur();
+  ["high","normal","light"].forEach(function(q){
+    var el=$("q"+q.charAt(0).toUpperCase()+q.slice(1));
+    if(el) el.textContent=n?("약 "+fmtBytes(dur*(BITRATE[q].v+BITRATE[q].a)/8)):"";
+  });
+  if(!n){
+    $("summary").innerHTML="사진을 넣으면 여기에 영상 길이가 나와요.";
+    return;
+  }
+  var parts=[];
+  if(c.photos)parts.push("사진 "+c.photos+"장 × "+state.sec+"초");
+  if(c.videos)parts.push("동영상 "+c.videos+"개 "+fmtDur(c.videoTime));
+  parts.push("제목·인사 "+fmtDur(TITLE_DUR+END_DUR));
+  $("totalBig").innerHTML="<b>"+fmtDur(dur)+"</b>";
+  $("totalBreak").textContent=parts.join("  +  ");
+  $("summary").innerHTML="완성 영상은 약 <b>"+fmtDur(dur)+"</b> · 예상 용량 <b>"+
+    fmtBytes(dur*(BITRATE[state.quality].v+BITRATE[state.quality].a)/8)+"</b>예요."+
+    (dur>120?" 만드는 데 영상 길이만큼 시간이 걸려요.":"");
+  var ct=[];
+  if(c.photos)ct.push("사진 <b>"+c.photos+"</b>장");
+  if(c.videos)ct.push("동영상 <b>"+c.videos+"</b>개");
+  $("countText").innerHTML=ct.join(" · ")+" · 이 순서대로 나와요";
+  var orig=0,opt=0;
+  state.items.forEach(function(it){orig+=it.origSize||0;opt+=it.optSize||it.origSize||0;});
+  $("optText").textContent=orig>opt
+    ? "원본 "+fmtBytes(orig)+" → "+fmtBytes(opt)+"로 가볍게 줄였어요"
+    : (orig?("전체 "+fmtBytes(orig)):"");
+}
+
+/* ---------------- themes UI ---------------- */
+var themesBox=$("themes");
+THEMES.forEach(function(th,i){
+  var b=document.createElement("button");
+  b.type="button"; b.className="theme"; b.setAttribute("aria-pressed", i===0?"true":"false");
+  b.innerHTML='<span class="swatch" style="background:linear-gradient(180deg,'+th.bg[0]+','+th.bg[1]+');border-color:'+th.sub+';color:'+th.main+'">'+th.symbol+'</span><span class="name">'+th.name+'</span>';
+  b.addEventListener("click",function(){
+    state.theme=th;
+    Array.prototype.forEach.call(themesBox.children,function(c){c.setAttribute("aria-pressed","false")});
+    b.setAttribute("aria-pressed","true");
+    drawStatic();
+  });
+  themesBox.appendChild(b);
+});
+function chipGroup(id,attr,fn){
+  var box=$(id);
+  box.addEventListener("click",function(e){
+    var b=e.target.closest(".chip"); if(!b) return;
+    Array.prototype.forEach.call(box.children,function(c){c.setAttribute("aria-pressed","false")});
+    b.setAttribute("aria-pressed","true");
+    fn(b.getAttribute(attr));
+  });
+}
+chipGroup("secChips","data-sec",function(v){
+  state.sec=parseInt(v,10); state.secTouched=true;
+  autoDefaults(); updateSummary(); drawStatic();
+});
+chipGroup("ratioChips","data-ratio",function(v){state.ratio=v;resizeCanvas();drawStatic();});
+chipGroup("qualityChips","data-quality",function(v){
+  state.quality=v; state.qualityTouched=true; updateSummary();
+});
+chipGroup("capChips","data-cap",function(v){
+  state.videoCap=parseInt(v,10); autoDefaults(); updateSummary(); drawStatic();
+});
+$("titleInput").addEventListener("input",function(){drawStatic();refreshFontsSoon()});
+$("endingInput").addEventListener("input",function(){drawStatic();refreshFontsSoon()});
+function titleText(){return $("titleInput").value.trim()||"우리들의 추억"}
+function endingText(){return $("endingInput").value.trim()||"함께해서 행복했어요"}
+/* Load every glyph the canvas will draw (title, ending, captions)
+   so the recorded video uses the same rounded font, not a fallback. */
+function ensureFonts(){
+  if(!document.fonts||!document.fonts.load)return Promise.resolve();
+  var texts=[titleText(),endingText(),"우리들의 추억 함께해서 행복했어요 0123456789 /"];
+  state.items.forEach(function(it){if(it.caption)texts.push(it.caption)});
+  var sample=texts.join(" ");
+  var load=Promise.all([
+    document.fonts.load("400 80px 'Single Day'",sample),
+    document.fonts.load("400 40px 'Noto Sans KR'",sample)
+  ]).catch(function(){});
+  return Promise.race([load,new Promise(function(r){setTimeout(r,3000)})]);
+}
+var fontRefreshTimer=null;
+function refreshFontsSoon(){
+  clearTimeout(fontRefreshTimer);
+  fontRefreshTimer=setTimeout(function(){ensureFonts().then(drawStatic)},250);
+}
+
+/* ============================================================
+   Adding photos & videos (with optimization)
+============================================================ */
+var grid=$("grid"), photoInput=$("photoInput");
+$("dropBtn").addEventListener("click",function(){photoInput.click()});
+photoInput.addEventListener("change",function(){
+  addFiles(photoInput.files); photoInput.value="";
+});
+["dragenter","dragover"].forEach(function(ev){
+  document.addEventListener(ev,function(e){e.preventDefault();$("dropBtn").classList.add("over")});
+});
+["dragleave","drop"].forEach(function(ev){
+  document.addEventListener(ev,function(e){e.preventDefault();$("dropBtn").classList.remove("over")});
+});
+document.addEventListener("drop",function(e){
+  if(e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+function canvasBlob(c,type,q){
+  return new Promise(function(res){c.toBlob(function(b){res(b)},type,q)});
+}
+function loadBitmap(file){
+  if(window.createImageBitmap){
+    return createImageBitmap(file).catch(function(){return loadBitmapViaImg(file)});
+  }
+  return loadBitmapViaImg(file);
+}
+function loadBitmapViaImg(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){res({width:img.naturalWidth,height:img.naturalHeight,src:img,url:url})};
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error("img"))};
+    img.src=url;
+  });
+}
+function drawScaled(src,sw,sh,maxDim){
+  var scale=Math.min(1,maxDim/Math.max(sw,sh));
+  var w=Math.max(1,Math.round(sw*scale)), h=Math.max(1,Math.round(sh*scale));
+  var c=document.createElement("canvas"); c.width=w; c.height=h;
+  var x=c.getContext("2d");
+  x.fillStyle="#ffffff"; x.fillRect(0,0,w,h);
+  x.drawImage(src,0,0,w,h);
+  return c;
+}
+
+async function processPhoto(file){
+  var bmp=await loadBitmap(file);
+  var sw=bmp.width, sh=bmp.height, src=bmp.src||bmp;
+  /* optimized main image: max 1600px JPEG (kept small for 300 photos) */
+  var blob,url;
+  if(Math.max(sw,sh)<=1600 && file.size<=450*1024 && /jpe?g|png|webp/i.test(file.type)){
+    blob=file; url=URL.createObjectURL(file);
+  }else{
+    blob=await canvasBlob(drawScaled(src,sw,sh,1600),"image/jpeg",0.82);
+    url=URL.createObjectURL(blob);
+  }
+  /* tiny thumbnail so 300 of them stay snappy */
+  var tBlob=await canvasBlob(drawScaled(src,sw,sh,320),"image/jpeg",0.7);
+  var thumbUrl=URL.createObjectURL(tBlob);
+  if(bmp.close)bmp.close();
+  if(bmp.url)URL.revokeObjectURL(bmp.url);
+  var thumbImg=new Image(); thumbImg.onload=function(){drawStatic()}; thumbImg.src=thumbUrl;
+  return {id:++uid,kind:"photo",url:url,thumbUrl:thumbUrl,thumbImg:thumbImg,
+          img:null,imgReady:false,caption:"",name:file.name,
+          origSize:file.size,optSize:blob.size};
+}
+
+function processVideo(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file);
+    var v=document.createElement("video");
+    v.muted=true; v.playsInline=true; v.preload="auto"; v.src=url;
+    var settled=false;
+    function fail(){ if(!settled){settled=true;URL.revokeObjectURL(url);rej(new Error("video"));} }
+    v.onerror=fail;
+    v.onloadedmetadata=function(){
+      var dur=v.duration;
+      if(!isFinite(dur)||dur<=0){ /* some webm report Infinity until seeked */
+        v.ontimeupdate=function(){
+          v.ontimeupdate=null;
+          if(isFinite(v.duration)&&v.duration>0){dur=v.duration;grab();}
+          else fail();
+        };
+        try{v.currentTime=1e7}catch(e){fail()}
+        setTimeout(function(){if(!settled&&(!isFinite(v.duration)))fail()},4000);
+      }else grab();
+      function grab(){
+        var target=Math.min(0.6,Math.max(0,dur/2));
+        v.onseeked=function(){
+          v.onseeked=null;
+          var c=drawScaled(v,v.videoWidth||640,v.videoHeight||360,320);
+          canvasBlob(c,"image/jpeg",0.7).then(function(tBlob){
+            if(settled)return; settled=true;
+            var thumbUrl=URL.createObjectURL(tBlob);
+            var thumbImg=new Image(); thumbImg.onload=function(){drawStatic()}; thumbImg.src=thumbUrl;
+            v.removeAttribute("src"); v.load();
+            res({id:++uid,kind:"video",url:url,thumbUrl:thumbUrl,thumbImg:thumbImg,
+                 videoEl:null,duration:dur,caption:"",name:file.name,
+                 origSize:file.size,optSize:file.size});
+          });
+        };
+        try{v.currentTime=target}catch(e){fail()}
+        setTimeout(function(){if(!settled){ /* seek never fired: use current frame */
+          v.onseeked&&v.onseeked(); }},3500);
+      }
+    };
+    setTimeout(fail,15000);
+  });
+}
+
+async function addFiles(fileList){
+  var files=Array.prototype.filter.call(fileList,function(f){
+    return f.type.indexOf("image/")===0||f.type.indexOf("video/")===0;
+  });
+  if(!files.length){toast("사진이나 동영상 파일을 골라주세요");return}
+  if(state.making){toast("영상을 만드는 중이에요. 끝나고 넣어주세요");return}
+  if(state.adding){toast("지금 넣는 중이에요. 잠깐만 기다려주세요");return}
+  state.adding=true;
+  var box=$("addProgress"); box.classList.add("show");
+  var added=0, failed=0, origSum=0, optSum=0;
+  for(var i=0;i<files.length;i++){
+    var f=files[i];
+    $("addFill").style.width=Math.round(i/files.length*100)+"%";
+    $("addMsg").textContent="가볍게 줄이는 중… "+(i+1)+" / "+files.length;
+    try{
+      var item=f.type.indexOf("video/")===0?await processVideo(f):await processPhoto(f);
+      state.items.push(item); added++;
+      origSum+=item.origSize; optSum+=item.optSize;
+    }catch(e){ failed++; }
+    if(i%4===3) await new Promise(function(r){setTimeout(r,0)});
+  }
+  $("addFill").style.width="100%";
+  setTimeout(function(){box.classList.remove("show")},350);
+  state.adding=false;
+  renderGrid();
+  var notes=autoDefaults();
+  updateSummary(); drawStatic();
+  if(added){
+    var msg=added+"개가 추가됐어요";
+    if(origSum>optSum)msg+=" · "+fmtBytes(origSum)+" → "+fmtBytes(optSum);
+    toast(msg);
+    if(notes.length)setTimeout(function(){toast(notes[0])},2900);
+  }
+  if(failed)setTimeout(function(){
+    toast(failed+"개는 읽지 못했어요. 다른 형식으로 바꿔보세요");
+  },added?5800:0);
+}
+
+/* ============================================================
+   Grid, drag reorder, captions
+============================================================ */
+function thumbHTML(it,i){
+  var h='<img alt="'+(i+1)+'번째 '+(it.kind==="video"?"동영상":"사진")+'" loading="lazy" decoding="async" src="'+it.thumbUrl+'">'+
+    '<span class="order">'+(i+1)+'</span>'+
+    '<button type="button" class="del" aria-label="이 '+(it.kind==="video"?"동영상":"사진")+' 지우기">✕</button>';
+  if(it.kind==="video")h+='<span class="vbadge">▶ '+fmtClock(it.duration)+'</span>';
+  h+='<span class="cap-badge"'+(it.caption?"":' hidden')+'>자막</span>';
+  return h;
+}
+function renderGrid(){
+  grid.innerHTML="";
+  $("photoArea").hidden=state.items.length===0;
+  var frag=document.createDocumentFragment();
+  state.items.forEach(function(it,i){
+    var d=document.createElement("div");
+    d.className="thumb"; d.dataset.id=it.id;
+    d.innerHTML=thumbHTML(it,i);
+    frag.appendChild(d);
+  });
+  grid.appendChild(frag);
+}
+function refreshBadges(){
+  Array.prototype.forEach.call(grid.children,function(el,i){
+    var o=el.querySelector(".order"); if(o)o.textContent=i+1;
+  });
+}
+function itemById(id){
+  for(var i=0;i<state.items.length;i++)if(state.items[i].id===id)return state.items[i];
+  return null;
+}
+function removeItem(id){
+  var idx=state.items.findIndex(function(x){return x.id===id});
+  if(idx<0)return;
+  var it=state.items[idx];
+  URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
+  if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
+  state.items.splice(idx,1);
+  var el=grid.querySelector('[data-id="'+id+'"]');
+  if(el)el.remove();
+  $("photoArea").hidden=state.items.length===0;
+  refreshBadges(); autoDefaults(); updateSummary(); drawStatic();
+}
+var clearArmed=false, clearTimer=null;
+$("clearBtn").addEventListener("click",function(){
+  if(!clearArmed){
+    clearArmed=true;
+    this.textContent="정말 전부 지울까요?";
+    this.classList.add("danger");
+    clearTimer=setTimeout(function(){resetClear()},3500);
+    return;
+  }
+  clearTimeout(clearTimer); resetClear();
+  state.items.forEach(function(it){
+    URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
+    if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
+  });
+  state.items=[]; renderGrid(); updateSummary(); drawStatic();
+  toast("전부 지웠어요");
+  function resetClear(){
+    clearArmed=false;
+    var b=$("clearBtn"); b.textContent="전부 지우기"; b.classList.remove("danger");
+  }
+});
+
+/* ---- pointer drag (mouse: drag right away · touch: press & hold) ---- */
+var drag=null;
+grid.addEventListener("pointerdown",function(e){
+  var del=e.target.closest(".del");
+  var thumb=e.target.closest(".thumb");
+  if(!thumb)return;
+  if(del){
+    e.stopPropagation();
+    removeItem(parseInt(thumb.dataset.id,10));
+    return;
+  }
+  if(drag)return;
+  drag={id:parseInt(thumb.dataset.id,10),el:thumb,pointerId:e.pointerId,
+        type:e.pointerType,startX:e.clientX,startY:e.clientY,
+        x:e.clientX,y:e.clientY,active:false,clone:null,holdTimer:null,
+        offX:0,offY:0,raf:0,moved:false,t0:Date.now()};
+  if(e.pointerType==="touch"){
+    drag.holdTimer=setTimeout(function(){activateDrag()},220);
+  }
+});
+window.addEventListener("pointermove",function(e){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  drag.x=e.clientX; drag.y=e.clientY;
+  var dx=e.clientX-drag.startX, dy=e.clientY-drag.startY;
+  if(Math.abs(dx)>10||Math.abs(dy)>10)drag.moved=true;
+  if(!drag.active){
+    if(drag.type==="touch"){
+      if(drag.moved){clearTimeout(drag.holdTimer);drag=null;} /* it's a scroll */
+      return;
+    }
+    if(Math.hypot(dx,dy)>7)activateDrag();
+    else return;
+  }
+  e.preventDefault();
+  positionClone();
+  updateDropTarget();
+},{passive:false});
+window.addEventListener("pointerup",function(e){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  clearTimeout(drag.holdTimer);
+  var wasActive=drag.active, id=drag.id, quick=Date.now()-drag.t0<500;
+  if(wasActive)finishDrag();
+  drag=null;
+  if(!wasActive&&quick&&!e.target.closest(".del"))openCaption(id);
+});
+window.addEventListener("pointercancel",function(e){
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  clearTimeout(drag.holdTimer);
+  if(drag.active)finishDrag();
+  drag=null;
+});
+function activateDrag(){
+  if(!drag||drag.active)return;
+  drag.active=true;
+  var r=drag.el.getBoundingClientRect();
+  drag.offX=drag.x-r.left; drag.offY=drag.y-r.top;
+  var clone=document.createElement("div");
+  clone.className="drag-clone";
+  clone.style.width=r.width+"px"; clone.style.height=r.height+"px";
+  var it=itemById(drag.id);
+  clone.innerHTML='<img alt="" src="'+(it?it.thumbUrl:"")+'">';
+  document.body.appendChild(clone);
+  drag.clone=clone;
+  drag.el.classList.add("placeholder");
+  if(navigator.vibrate)navigator.vibrate(15);
+  positionClone();
+  autoScrollLoop();
+}
+function positionClone(){
+  if(!drag||!drag.clone)return;
+  drag.clone.style.left=(drag.x-drag.offX)+"px";
+  drag.clone.style.top=(drag.y-drag.offY)+"px";
+  drag.clone.style.transform="rotate(-2deg) scale(1.07)";
+}
+function updateDropTarget(){
+  if(!drag||!drag.active)return;
+  var x=drag.x,y=drag.y,before=null;
+  var kids=grid.children;
+  for(var i=0;i<kids.length;i++){
+    var el=kids[i];
+    if(el===drag.el)continue;
+    var r=el.getBoundingClientRect();
+    if(y<r.top){before=el;break;}
+    if(y<=r.bottom&&x<r.left+r.width/2){before=el;break;}
+  }
+  if(before){
+    if(before!==drag.el.nextSibling)grid.insertBefore(drag.el,before);
+  }else if(grid.lastChild!==drag.el){
+    grid.appendChild(drag.el);
+  }
+}
+function autoScrollLoop(){
+  if(!drag||!drag.active)return;
+  var edge=96, speed=0;
+  if(drag.y<edge)speed=-Math.ceil((edge-drag.y)/4);
+  else if(drag.y>window.innerHeight-edge)speed=Math.ceil((drag.y-(window.innerHeight-edge))/4);
+  if(speed){window.scrollBy(0,speed);updateDropTarget();}
+  drag.raf=requestAnimationFrame(autoScrollLoop);
+}
+function finishDrag(){
+  cancelAnimationFrame(drag.raf);
+  if(drag.clone)drag.clone.remove();
+  drag.el.classList.remove("placeholder");
+  var order=Array.prototype.map.call(grid.children,function(el){
+    return parseInt(el.dataset.id,10);
+  });
+  state.items.sort(function(a,b){return order.indexOf(a.id)-order.indexOf(b.id)});
+  refreshBadges(); updateSummary(); drawStatic();
+}
+
+/* ---- per-scene caption editor ---- */
+var capItem=null;
+function openCaption(id){
+  var it=itemById(id); if(!it)return;
+  capItem=it;
+  $("capImg").src=it.thumbUrl;
+  $("capInput").value=it.caption||"";
+  $("capModal").classList.add("show");
+  setTimeout(function(){$("capInput").focus()},60);
+}
+function closeCaption(){
+  $("capModal").classList.remove("show");
+  capItem=null;
+}
+function saveCaption(text){
+  if(!capItem)return;
+  capItem.caption=text.trim().slice(0,40);
+  var hasCaption=!!capItem.caption;
+  var el=grid.querySelector('[data-id="'+capItem.id+'"] .cap-badge');
+  if(el)el.hidden=!hasCaption;
+  closeCaption(); drawStatic(); refreshFontsSoon();
+  toast(hasCaption?"자막을 넣었어요":"자막을 지웠어요");
+}
+$("capSave").addEventListener("click",function(){saveCaption($("capInput").value)});
+$("capClear").addEventListener("click",function(){saveCaption("")});
+$("capClose").addEventListener("click",closeCaption);
+$("capInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter")saveCaption($("capInput").value);
+});
+$("capModal").addEventListener("click",function(e){
+  if(e.target===this)closeCaption();
+});
+
+/* ============================================================
+   Canvas drawing
+============================================================ */
+var canvas=$("preview"), ctx=canvas.getContext("2d");
+function resizeCanvas(){
+  var s=SIZES[state.ratio].normal;
+  canvas.width=s[0]; canvas.height=s[1];
+  var box=$("screenBox");
+  box.className="screen"+(state.ratio==="portrait"?" portrait":state.ratio==="square"?" square":"");
+  $("resultVideo").className=state.ratio==="portrait"?"portrait":"";
+}
+function rr(c,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  c.beginPath();
+  c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+}
+function clamp01(x){return Math.max(0,Math.min(1,x))}
+function easeOut(x){return 1-Math.pow(1-x,3)}
+
+/* lazy full-size image cache (keeps 300 photos light) */
+function ensureImg(it){
+  if(it.kind!=="photo"||it.img)return;
+  var img=new Image();
+  img.onload=function(){it.imgReady=true};
+  img.src=it.url;
+  it.img=img;
+}
+function prefetchAround(index){
+  for(var i=index;i<Math.min(state.items.length,index+4);i++)ensureImg(state.items[i]);
+  /* unload far-away decoded images */
+  state.items.forEach(function(it,i){
+    if(it.img&&(i<index-3||i>index+8)){
+      it.img.removeAttribute("src"); it.img=null; it.imgReady=false;
+    }
+  });
+}
+function ensureVideo(it){
+  if(it.kind!=="video")return null;
+  if(!it.videoEl){
+    var v=document.createElement("video");
+    v.muted=true; v.playsInline=true; v.preload="auto"; v.src=it.url;
+    it.videoEl=v;
+  }
+  return it.videoEl;
+}
+function pauseAllVideos(except){
+  state.items.forEach(function(it){
+    if(it.videoEl&&it!==except&&!it.videoEl.paused)it.videoEl.pause();
+  });
+}
+
+function drawBg(c,W,H,th,t){
+  var g=c.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+}
+function wrapText(c,text,maxW){
+  var words=text.split(/\s+/),lines=[],line="";
+  words.forEach(function(w){
+    var test=line?line+" "+w:w;
+    if(c.measureText(test).width>maxW&&line){lines.push(line);line=w}
+    else line=test;
+  });
+  if(line)lines.push(line);
+  var out=[];
+  lines.forEach(function(l){
+    while(c.measureText(l).width>maxW&&l.length>1){
+      var cut=l.length;
+      while(cut>1&&c.measureText(l.slice(0,cut)).width>maxW)cut--;
+      out.push(l.slice(0,cut));l=l.slice(cut);
+    }
+    out.push(l);
+  });
+  return out;
+}
+function fitFont(c,text,maxW,startPx,maxLines){
+  var px=startPx;
+  while(px>18){
+    c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+    if(wrapText(c,text,maxW).length<=(maxLines||3))break;
+    px-=5;
+  }
+  return px;
+}
+function drawBigText(c,text,cx,cy,maxW,startPx,color){
+  var px=fitFont(c,text,maxW,startPx,3);
+  c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+  c.textAlign="center";c.textBaseline="middle";
+  var lines=wrapText(c,text,maxW),lh=px*1.32,y0=cy-(lines.length-1)*lh/2;
+  c.fillStyle=color;
+  lines.forEach(function(l,i){
+    c.fillText(l,cx,y0+i*lh+px*0.04);
+  });
+  return lines.length*lh;
+}
+function srcSize(src){
+  return [src.videoWidth||src.naturalWidth||0, src.videoHeight||src.naturalHeight||0];
+}
+function drawCover(c,src,x,y,w,h,zoom,panX,panY){
+  var sz=srcSize(src); if(!sz[0]||!sz[1])return;
+  var scale=Math.max(w/sz[0],h/sz[1])*zoom;
+  var dw=sz[0]*scale,dh=sz[1]*scale;
+  var dx=x+(w-dw)/2+panX*(dw-w)/2, dy=y+(h-dh)/2+panY*(dh-h)/2;
+  c.save();rr(c,x,y,w,h,Math.min(w,h)*0.035);c.clip();
+  c.drawImage(src,dx,dy,dw,dh);c.restore();
+}
+function drawPolaroid(c,src,cx,cy,w,rot){
+  var h=w*0.92,pad=w*0.055;
+  c.save();c.translate(cx,cy);c.rotate(rot);
+  c.shadowColor="rgba(120,50,80,.20)";c.shadowBlur=w*0.05;c.shadowOffsetY=w*0.03;
+  c.fillStyle="#ffffff";rr(c,-w/2,-h/2,w,h,w*0.04);c.fill();
+  c.shadowColor="transparent";
+  drawCover(c,src,-w/2+pad,-h/2+pad,w-pad*2,h-pad*2-w*0.09,1,0,0);
+  c.restore();
+}
+
+function drawTitleScene(c,W,H,th,t,dur,isEnding){
+  drawBg(c,W,H,th,t);
+  var min=Math.min(W,H);
+  var pop=easeOut(clamp01(t/0.7));
+  var fadeOut=clamp01((dur-t)/0.5);
+  c.save();c.globalAlpha=Math.min(1,fadeOut+0.001);
+  var pics=state.items.slice(0,3);
+  if(pics.length&&W>=H){
+    var pw=min*0.30;
+    var spots=[[-0.36,-0.20,-0.13],[0.36,-0.20,0.13],[0,0.40,0.03]];
+    pics.forEach(function(p,i){
+      var s=spots[i];
+      c.save();c.globalAlpha*=0.96;
+      drawPolaroid(c,p.thumbImg,W/2+s[0]*W,H/2+s[1]*H+Math.sin(t*1.4+i*2)*min*0.008,pw,s[2]);
+      c.restore();
+    });
+  }else if(pics.length){
+    var pw2=W*0.42;
+    drawPolaroid(c,pics[0].thumbImg,W*0.28,H*0.17,pw2,-0.1);
+    if(pics[1])drawPolaroid(c,pics[1].thumbImg,W*0.74,H*0.83,pw2,0.1);
+  }
+  var cw=Math.min(W*0.84,min*1.18), ch=min*0.46;
+  var cx=W/2, cy=H/2, scale=0.96+0.04*pop;
+  c.save();c.translate(cx,cy);c.scale(scale,scale);c.translate(-cx,-cy);
+  c.shadowColor="rgba(150,70,105,.16)";c.shadowBlur=min*0.035;c.shadowOffsetY=min*0.014;
+  c.fillStyle="rgba(255,255,255,.96)";rr(c,cx-cw/2,cy-ch/2,cw,ch,min*0.07);c.fill();
+  c.shadowColor="transparent";
+  c.strokeStyle=th.sub;c.lineWidth=Math.max(2,min*0.007);rr(c,cx-cw/2,cy-ch/2,cw,ch,min*0.07);c.stroke();
+  var text=isEnding?endingText():titleText();
+  drawBigText(c,text,cx,cy,cw*0.78,min*0.112,th.ink);
+  c.restore();
+  c.restore();
+}
+
+function frameRect(W,H){
+  var min=Math.min(W,H);
+  var pad=min*0.075, bottom=min*0.13;
+  return {x:pad,y:pad,w:W-pad*2,h:H-pad-bottom,pad:pad,bottom:bottom,min:min};
+}
+function drawItemContent(c,W,H,th,scene,local){
+  var f=frameRect(W,H), it=scene.item;
+  var prog=clamp01(local/scene.dur);
+  if(it.kind==="photo"){
+    ensureImg(it);
+    var src=(it.img&&it.imgReady)?it.img:it.thumbImg;
+    var dir=scene.index%2===0?1:-1;
+    var zoomAmt=scene.dur<=1.2?0.05:0.10;
+    var zoom=1.03+zoomAmt*(dir>0?prog:1-prog);
+    drawCover(c,src,f.x,f.y,f.w,f.h,zoom,dir*(prog-0.5)*0.5,(scene.index%3-1)*(prog-0.5)*0.35);
+  }else{
+    var v=ensureVideo(it);
+    if(v&&v.readyState>=2)drawCover(c,v,f.x,f.y,f.w,f.h,1,0,0);
+    else drawCover(c,it.thumbImg,f.x,f.y,f.w,f.h,1,0,0);
+  }
+}
+function drawCaption(c,W,H,th,scene,local){
+  var text=scene.item.caption;
+  if(!text)return;
+  var f=frameRect(W,H), min=f.min;
+  var appear=easeOut(clamp01(local/0.35));
+  var remain=scene.dur-local;
+  var alpha=Math.min(appear,clamp01(remain/0.3));
+  if(alpha<=0)return;
+  var maxW=f.w*0.82;
+  var px=fitFont(c,text,maxW,min*0.066,2);
+  c.font="400 "+px+"px 'Single Day', 'Noto Sans KR', sans-serif";
+  var lines=wrapText(c,text,maxW);
+  var lh=px*1.32;
+  var textW=0;
+  lines.forEach(function(l){textW=Math.max(textW,c.measureText(l).width)});
+  var pw=textW+min*0.12, ph=lines.length*lh+min*0.06;
+  var cx=W/2, cy=f.y+f.h-ph/2-min*0.04+(1-appear)*min*0.03;
+  c.save();c.globalAlpha=alpha;
+  c.fillStyle="rgba(255,255,255,.94)";
+  rr(c,cx-pw/2,cy-ph/2,pw,ph,ph/2);c.fill();
+  c.strokeStyle=th.sub;c.lineWidth=Math.max(2,min*0.005);
+  rr(c,cx-pw/2,cy-ph/2,pw,ph,ph/2);c.stroke();
+  c.textAlign="center";c.textBaseline="middle";c.fillStyle=th.ink;
+  lines.forEach(function(l,i){
+    c.fillText(l,cx,cy-(lines.length-1)*lh/2+i*lh+px*0.05);
+  });
+  c.restore();
+}
+function drawItemScene(c,W,H,th,t,list,si,local){
+  drawBg(c,W,H,th,t);
+  var f=frameRect(W,H), min=f.min, scene=list[si];
+  c.save();
+  c.shadowColor="rgba(150,70,105,.18)";c.shadowBlur=min*0.04;c.shadowOffsetY=min*0.018;
+  c.fillStyle="#ffffff";rr(c,f.x-min*0.022,f.y-min*0.022,f.w+min*0.044,f.h+min*0.044,min*0.05);c.fill();
+  c.restore();
+
+  drawItemContent(c,W,H,th,scene,local);
+
+  /* crossfade into next item */
+  var fade=fadeFor(scene.dur), remain=scene.dur-local;
+  var next=list[si+1];
+  if(remain<fade&&next&&next.type==="item"){
+    c.save();c.globalAlpha=1-remain/fade;
+    drawItemContent(c,W,H,th,next,0);
+    c.restore();
+  }
+  if(remain<fade&&next&&next.type==="ending"){
+    c.save();c.globalAlpha=(1-remain/fade)*0.85;
+    var g=c.createLinearGradient(0,0,W,H);
+    g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);
+    c.fillStyle=g;c.fillRect(0,0,W,H);c.restore();
+  }
+
+  drawCaption(c,W,H,th,scene,local);
+
+  /* bottom strip */
+  var stripY=H-f.bottom/2-f.pad*0.1;
+  c.font="400 "+Math.round(min*0.046)+"px 'Single Day', 'Noto Sans KR', sans-serif";
+  c.textAlign="left";c.textBaseline="middle";c.fillStyle=th.ink;
+  var ttl=titleText();
+  while(ttl.length>1&&c.measureText(ttl).width>W*0.45)ttl=ttl.slice(0,-1);
+  c.fillText(ttl,f.x,stripY+min*0.004);
+  var n=state.items.length;
+  if(n>1&&n<=30){
+    var dotR=min*0.013, gapD=dotR*3.1, totalW=gapD*(n-1);
+    var startX=W-f.x-totalW;
+    for(var i=0;i<n;i++){
+      c.beginPath();c.arc(startX+i*gapD,stripY,i===scene.index?dotR*1.45:dotR,0,Math.PI*2);
+      c.fillStyle=i===scene.index?th.main:"rgba(255,255,255,.85)";c.fill();
+      if(i!==scene.index){c.strokeStyle=th.sub;c.lineWidth=2;c.stroke();}
+    }
+  }else if(n>1){
+    c.font="400 "+Math.round(min*0.04)+"px 'Single Day', 'Noto Sans KR', sans-serif";
+    c.textAlign="right";c.fillStyle=th.ink;
+    c.fillText((scene.index+1)+" / "+n,W-f.x,stripY);
+  }
+}
+
+var lastSceneIdx=0;
+function sceneAt(list,t){
+  if(t<list[lastSceneIdx].start||t>=list[lastSceneIdx].start+list[lastSceneIdx].dur){
+    lastSceneIdx=0;
+    for(var i=0;i<list.length;i++){
+      if(t<list[i].start+list[i].dur){lastSceneIdx=i;break;}
+      lastSceneIdx=i;
+    }
+  }
+  return lastSceneIdx;
+}
+function drawFrame(t){
+  var W=canvas.width,H=canvas.height,th=state.theme;
+  var list=scenes();
+  var si=sceneAt(list,Math.min(t,list.total-0.001));
+  var scene=list[si], local=t-scene.start;
+  if(scene.type==="item"){
+    prefetchAround(scene.index);
+    /* blend in from title */
+    if(si===1&&local<fadeFor(scene.dur)){
+      drawTitleScene(ctx,W,H,th,TITLE_DUR-0.01,TITLE_DUR,false);
+      ctx.save();ctx.globalAlpha=local/fadeFor(scene.dur);
+      drawItemScene(ctx,W,H,th,t,list,si,local);
+      ctx.restore();
+      return;
+    }
+    drawItemScene(ctx,W,H,th,t,list,si,local);
+  }else{
+    drawTitleScene(ctx,W,H,th,local,scene.dur,scene.type==="ending");
+  }
+}
+function drawStatic(){ if(!state.playing&&!state.making){lastSceneIdx=0;drawFrame(1.2);} }
+
+/* keep video elements in sync with the timeline */
+function syncVideos(t){
+  var list=scenes();
+  var si=sceneAt(list,Math.min(t,list.total-0.001));
+  var scene=list[si], local=t-scene.start;
+  var active=null;
+  if(scene.type==="item"&&scene.item.kind==="video"){
+    var v=ensureVideo(scene.item); active=scene.item;
+    if(v.readyState>=1&&Math.abs(v.currentTime-local)>0.45){
+      try{v.currentTime=Math.min(local,Math.max(0,(scene.item.duration||local)-0.05))}catch(e){}
+    }
+    if(v.paused)v.play().catch(function(){});
+  }
+  /* preload upcoming videos, parked on their first frame for the crossfade */
+  for(var i=si+1;i<Math.min(list.length,si+4);i++){
+    var sc=list[i];
+    if(sc.type==="item"&&sc.item.kind==="video"){
+      var nv=ensureVideo(sc.item);
+      if(nv.paused&&nv.readyState>=1&&nv.currentTime>0.1){
+        try{nv.currentTime=0}catch(e){}
+      }
+    }
+  }
+  pauseAllVideos(active);
+}
+
+/* ============================================================
+   Music — original generated tracks (chords + melody + bass)
+   Loops seamlessly for any video length, fades in and out.
+============================================================ */
+function mf(m){return 440*Math.pow(2,(m-69)/12)}
+var CH={
+ C:{r:48,t:[60,64,67]}, Am:{r:45,t:[57,60,64]}, F:{r:41,t:[53,57,60]},
+ G:{r:43,t:[59,62,67]}, D:{r:50,t:[54,57,62]}, Em:{r:40,t:[52,55,59]},
+ G2:{r:43,t:[55,59,62]}, C2:{r:48,t:[55,60,64]}
+};
+var TRACKS={
+ piano:{name:"잔잔한 피아노",desc:"봄날 교실처럼 포근하게",style:"piano",bpm:72,
+  chords:["C","Am","F","G","C","Am","F","G"],
+  melody:[
+   [[0,72,1],[1,76,1],[2,79,2]],
+   [[0,76,1],[1,72,1],[2,69,2]],
+   [[0,69,1],[1,72,1],[2,77,1],[3,76,1]],
+   [[0,74,2],[2,71,1],[3,74,1]],
+   [[0,76,1],[1,79,1],[2,81,2]],
+   [[0,79,1],[1,76,1],[2,72,2]],
+   [[0,74,1],[1,72,1],[2,69,1],[3,65,1]],
+   [[0,74,1],[1,71,1],[2,72,2]]]},
+ orgel:{name:"반짝 오르골",desc:"동화 속처럼 맑고 반짝이게",style:"orgel",bpm:88,
+  chords:["C","G","Am","F","C","G","Am","G"],
+  melody:[
+   [[0,84,1],[1,79,.5],[1.5,76,.5],[2,79,2]],
+   [[0,83,1],[1,86,1],[2,83,1],[3,79,1]],
+   [[0,81,1],[1,84,1],[2,88,1],[3,84,1]],
+   [[0,81,2],[2,77,1],[3,81,1]],
+   [[0,84,1],[1,88,1],[2,84,1],[3,79,1]],
+   [[0,79,1],[1,83,1],[2,86,2]],
+   [[0,84,1],[1,81,1],[2,76,1],[3,81,1]],
+   [[0,74,1],[1,79,1],[2,83,2]]]},
+ acoustic:{name:"따뜻한 어쿠스틱",desc:"기타 반주에 실린 따뜻한 멜로디",style:"acoustic",bpm:96,
+  chords:["G2","D","Em","C2","G2","D","Em","C2"],
+  melody:[
+   [[0,71,1],[1,74,1],[2,79,2]],
+   [[0,78,1],[1,74,1],[2,69,2]],
+   [[0,71,1],[1,76,1],[2,79,1],[3,76,1]],
+   [[0,72,2],[2,67,1],[3,72,1]],
+   [[0,74,1],[1,71,1],[2,67,2]],
+   [[0,69,1],[1,74,1],[2,78,2]],
+   [[0,76,1],[1,74,1],[2,71,1],[3,67,1]],
+   [[0,64,2],[2,67,2]]]},
+ bright:{name:"신나는 피아노",desc:"파티·체육대회처럼 밝고 경쾌하게",style:"bright",bpm:116,
+  chords:["C","F","C","G","C","F","G","C"],
+  melody:[
+   [[0,72,.5],[.5,76,.5],[1,79,.5],[1.5,76,.5],[2,81,1],[3,79,1]],
+   [[0,77,1],[1,81,1],[2,77,1],[3,72,1]],
+   [[0,76,1],[1,79,1],[2,84,1],[3,79,1]],
+   [[0,83,1],[1,79,1],[2,74,1],[3,79,1]],
+   [[0,72,.5],[.5,76,.5],[1,79,1],[2,84,2]],
+   [[0,81,1],[1,77,1],[2,81,1],[3,84,1]],
+   [[0,83,1],[1,86,1],[2,83,1],[3,79,1]],
+   [[0,76,1],[1,72,1],[2,67,1],[3,72,1]]]}
+};
+var MUSIC_ORDER=["piano","orgel","acoustic","bright"];
+
+function makeImpulse(ac,seconds,decay){
+  var rate=ac.sampleRate,len=Math.floor(rate*seconds);
+  var buf=ac.createBuffer(2,len,rate);
+  for(var ch=0;ch<2;ch++){
+    var d=buf.getChannelData(ch);
+    for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);
+  }
+  return buf;
+}
+function musicGraph(ac,dests){
+  var master=ac.createGain(); master.gain.value=0;
+  var comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-18; comp.ratio.value=4;
+  master.connect(comp);
+  dests.forEach(function(d){comp.connect(d)});
+  var verb=ac.createConvolver(); verb.buffer=makeImpulse(ac,2.4,2.6);
+  var wet=ac.createGain(); wet.gain.value=0.5;
+  verb.connect(wet); wet.connect(comp);
+  return {master:master,verb:verb,
+    disconnect:function(){try{master.disconnect();verb.disconnect();comp.disconnect()}catch(e){}}};
+}
+function note(ac,g,style,midi,at,dur,vol){
+  var freq=mf(midi);
+  var out=ac.createGain(); out.gain.value=1;
+  out.connect(g.master);
+  var send=ac.createGain();
+  send.gain.value=(style==="orgel"?0.35:0.22);
+  out.connect(send); send.connect(g.verb);
+  function osc(type,f,peak,attack,decayTo){
+    var o=ac.createOscillator(),og=ac.createGain();
+    o.type=type; o.frequency.value=f;
+    og.gain.setValueAtTime(0,at);
+    og.gain.linearRampToValueAtTime(peak,at+attack);
+    og.gain.exponentialRampToValueAtTime(0.0001,at+decayTo);
+    o.connect(og); og.connect(out);
+    o.start(at); o.stop(at+decayTo+0.1);
+    return o;
+  }
+  if(style==="piano"||style==="bright"){
+    var d=Math.max(dur*1.15,0.7);
+    var lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=3000;
+    lp.connect(out);
+    [["triangle",freq,vol],["sine",freq*2,vol*0.35]].forEach(function(p){
+      var o=ac.createOscillator(),og=ac.createGain();
+      o.type=p[0]; o.frequency.value=p[1];
+      og.gain.setValueAtTime(0,at);
+      og.gain.linearRampToValueAtTime(p[2],at+0.012);
+      og.gain.exponentialRampToValueAtTime(0.0001,at+d);
+      o.connect(og); og.connect(lp); o.start(at); o.stop(at+d+0.1);
+    });
+  }else if(style==="orgel"){
+    var d2=Math.max(dur*1.5,1.1);
+    osc("sine",freq,vol,0.008,d2);
+    osc("sine",freq*3,vol*0.16,0.008,d2*0.5);
+  }else if(style==="acoustic"){
+    var d3=Math.max(dur*1.05,0.55);
+    var lp2=ac.createBiquadFilter(); lp2.type="lowpass";
+    lp2.frequency.setValueAtTime(2600,at);
+    lp2.frequency.exponentialRampToValueAtTime(650,at+d3);
+    lp2.connect(out);
+    [["sawtooth",freq,vol*0.5],["triangle",freq,vol]].forEach(function(p){
+      var o=ac.createOscillator(),og=ac.createGain();
+      o.type=p[0]; o.frequency.value=p[1];
+      og.gain.setValueAtTime(0,at);
+      og.gain.linearRampToValueAtTime(p[2],at+0.01);
+      og.gain.exponentialRampToValueAtTime(0.0001,at+d3);
+      o.connect(og); og.connect(lp2); o.start(at); o.stop(at+d3+0.1);
+    });
+  }else if(style==="bass"){
+    osc("sine",freq,vol,0.02,Math.max(dur,0.6));
+    osc("triangle",freq,vol*0.4,0.02,Math.max(dur*0.8,0.45));
+  }else if(style==="pad"){
+    [-5,5].forEach(function(cents){
+      var o=ac.createOscillator(),og=ac.createGain();
+      o.type="triangle"; o.frequency.value=freq; o.detune.value=cents;
+      og.gain.setValueAtTime(0,at);
+      og.gain.linearRampToValueAtTime(vol,at+dur*0.3);
+      og.gain.setValueAtTime(vol,at+dur*0.7);
+      og.gain.linearRampToValueAtTime(0,at+dur);
+      o.connect(og); og.connect(out); o.start(at); o.stop(at+dur+0.1);
+    });
+  }
+}
+var noiseBuf=null;
+function hat(ac,g,at,vol){
+  if(!noiseBuf){
+    noiseBuf=ac.createBuffer(1,ac.sampleRate*0.1,ac.sampleRate);
+    var d=noiseBuf.getChannelData(0);
+    for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  var src=ac.createBufferSource(); src.buffer=noiseBuf;
+  var hp=ac.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=6500;
+  var og=ac.createGain();
+  og.gain.setValueAtTime(vol,at);
+  og.gain.exponentialRampToValueAtTime(0.0001,at+0.06);
+  src.connect(hp); hp.connect(og); og.connect(g.master);
+  src.start(at); src.stop(at+0.1);
+}
+
+function scheduleBar(ac,g,tr,barIdx,barStart,beat){
+  var chord=CH[tr.chords[barIdx%tr.chords.length]];
+  var mel=tr.melody[barIdx%tr.melody.length];
+  var style=tr.style;
+  mel.forEach(function(n){
+    note(ac,g,style,n[1],barStart+n[0]*beat,n[2]*beat,
+         style==="orgel"?0.20:(style==="bright"?0.21:0.23));
+  });
+  if(style==="piano"){
+    var pat=[0,1,2,1,0,1,2,1];
+    pat.forEach(function(ci,i){
+      note(ac,g,"piano",chord.t[ci]+12,barStart+i*beat/2,beat*0.9,0.055);
+    });
+    note(ac,g,"bass",chord.r,barStart,beat*1.9,0.20);
+    note(ac,g,"bass",chord.r+7,barStart+2*beat,beat*1.9,0.15);
+  }else if(style==="orgel"){
+    var pat2=[2,1,0,1,2,1,0,1];
+    pat2.forEach(function(ci,i){
+      note(ac,g,"orgel",chord.t[ci]+12,barStart+i*beat/2,beat*0.9,0.045);
+    });
+    note(ac,g,"bass",chord.r+12,barStart,beat*3.6,0.10);
+  }else if(style==="acoustic"){
+    chord.t.forEach(function(m){note(ac,g,"pad",m,barStart,beat*4,0.035)});
+    [0,1,2,3].forEach(function(b){
+      var tones=b%2?chord.t.slice().reverse():chord.t;
+      tones.forEach(function(m,i){
+        note(ac,g,"acoustic",m,barStart+b*beat+i*0.035,beat*0.95,0.11);
+      });
+    });
+    note(ac,g,"bass",chord.r,barStart,beat*1.8,0.22);
+    note(ac,g,"bass",chord.r+7,barStart+2*beat,beat*1.8,0.16);
+  }else if(style==="bright"){
+    [1,3].forEach(function(b){
+      chord.t.forEach(function(m){
+        note(ac,g,"piano",m,barStart+b*beat,beat*0.55,0.09);
+      });
+    });
+    for(var i=0;i<8;i++){
+      note(ac,g,"bass",chord.r+(i%2?7:0)+12,barStart+i*beat/2,beat*0.45,0.13);
+      if(i%2===1)hat(ac,g,barStart+i*beat/2,0.035);
+    }
+  }
+}
+
+/* Generated track: lookahead scheduler, loops until dur, fades out at the end */
+function startGenerated(ac,kind,dur,dests,onEnded){
+  var tr=TRACKS[kind];
+  var g=musicGraph(ac,dests);
+  var beat=60/tr.bpm, barDur=beat*4;
+  var t0=ac.currentTime+0.08, end=t0+dur;
+  g.master.gain.setValueAtTime(0,t0);
+  g.master.gain.linearRampToValueAtTime(0.95,t0+Math.min(1.6,dur*0.2));
+  var fadeOut=Math.min(2.8,dur*0.25);
+  g.master.gain.setValueAtTime(0.95,Math.max(t0,end-fadeOut));
+  g.master.gain.linearRampToValueAtTime(0.0001,end);
+  var barIdx=0, nextBar=t0, stopped=false;
+  function pump(){
+    while(!stopped&&nextBar<ac.currentTime+0.9&&nextBar<end){
+      scheduleBar(ac,g,tr,barIdx,nextBar,beat);
+      barIdx++; nextBar+=barDur;
+    }
+  }
+  pump();
+  var iv=setInterval(pump,220);
+  var endTimer=setTimeout(function(){stop(0.05);if(onEnded)onEnded();},dur*1000+250);
+  function stop(fadeSec){
+    if(stopped)return; stopped=true;
+    clearInterval(iv); clearTimeout(endTimer);
+    var now=ac.currentTime;
+    try{
+      g.master.gain.cancelScheduledValues(now);
+      g.master.gain.setValueAtTime(g.master.gain.value,now);
+      g.master.gain.linearRampToValueAtTime(0.0001,now+(fadeSec||0.4));
+    }catch(e){}
+    setTimeout(function(){g.disconnect()},(fadeSec||0.4)*1000+300);
+  }
+  return {stop:stop};
+}
+
+/* User file: crossfade loop so the join is inaudible */
+function startFileMusic(ac,buffer,dur,dests,onEnded){
+  var g=musicGraph(ac,dests);
+  var D=buffer.duration;
+  var t0=ac.currentTime+0.08, end=t0+dur;
+  g.master.gain.setValueAtTime(0,t0);
+  g.master.gain.linearRampToValueAtTime(0.95,t0+Math.min(1.2,dur*0.2));
+  var fadeOut=Math.min(2.8,dur*0.25);
+  g.master.gain.setValueAtTime(0.95,Math.max(t0,end-fadeOut));
+  g.master.gain.linearRampToValueAtTime(0.0001,end);
+  var xf=D>6?Math.min(2.5,D*0.25):0;
+  var step=Math.max(0.5,D-xf);
+  var nextStart=t0, stopped=false, sources=[];
+  function scheduleOne(at,first){
+    var src=ac.createBufferSource(); src.buffer=buffer;
+    var og=ac.createGain();
+    if(xf>0){
+      og.gain.setValueAtTime(first?1:0,at);
+      if(!first)og.gain.linearRampToValueAtTime(1,at+xf);
+      og.gain.setValueAtTime(1,at+D-xf);
+      og.gain.linearRampToValueAtTime(0.0001,at+D);
+    }else{
+      og.gain.value=1;
+    }
+    src.connect(og); og.connect(g.master);
+    src.start(at); src.stop(at+D+0.1);
+    sources.push(src);
+  }
+  function pump(){
+    while(!stopped&&nextStart<ac.currentTime+1.2&&nextStart<end){
+      scheduleOne(nextStart,nextStart===t0);
+      nextStart+=step;
+      if(D>=dur)break;
+    }
+  }
+  pump();
+  var iv=setInterval(pump,300);
+  var endTimer=setTimeout(function(){stop(0.05);if(onEnded)onEnded();},dur*1000+250);
+  function stop(fadeSec){
+    if(stopped)return; stopped=true;
+    clearInterval(iv); clearTimeout(endTimer);
+    var now=ac.currentTime;
+    try{
+      g.master.gain.cancelScheduledValues(now);
+      g.master.gain.setValueAtTime(g.master.gain.value,now);
+      g.master.gain.linearRampToValueAtTime(0.0001,now+(fadeSec||0.4));
+    }catch(e){}
+    setTimeout(function(){
+      sources.forEach(function(s){try{s.stop()}catch(e){}});
+      g.disconnect();
+    },(fadeSec||0.4)*1000+300);
+  }
+  return {stop:stop};
+}
+function ensureMusicBuffer(ac){
+  if(state.musicBuffer)return Promise.resolve(state.musicBuffer);
+  if(!state.musicFile)return Promise.resolve(null);
+  return state.musicFile.arrayBuffer()
+    .then(function(buf){return ac.decodeAudioData(buf)})
+    .then(function(decoded){state.musicBuffer=decoded;return decoded});
+}
+/* dur seconds; forRecording adds a stream destination + speaker monitor */
+function startMusic(ac,dur,forRecording){
+  if(state.music==="none")return Promise.resolve({stream:null,stop:function(){}});
+  var dests=[],stream=null;
+  if(forRecording){
+    var sd=ac.createMediaStreamDestination();
+    stream=sd.stream; dests.push(sd);
+    var mon=ac.createGain(); mon.gain.value=0.55; mon.connect(ac.destination);
+    dests.push(mon);
+  }else{
+    dests.push(ac.destination);
+  }
+  if(state.music==="file"){
+    if(!state.musicFile){
+      toast("음악 파일을 먼저 골라주세요");
+      return Promise.resolve({stream:null,stop:function(){}});
+    }
+    return ensureMusicBuffer(ac).then(function(buffer){
+      if(!buffer)return {stream:null,stop:function(){}};
+      var h=startFileMusic(ac,buffer,dur,dests);
+      return {stream:stream,stop:function(){h.stop(0.3)}};
+    }).catch(function(){
+      toast("음악 파일을 읽지 못했어요. 영상만 만들게요");
+      return {stream:null,stop:function(){}};
+    });
+  }
+  var h2=startGenerated(ac,state.music,dur,dests);
+  return Promise.resolve({stream:stream,stop:function(){h2.stop(0.3)}});
+}
+
+/* ---------------- music picker UI + preview listen ---------------- */
+var musicList=$("musicList");
+var listen={handle:null,ac:null,kind:null,audioEl:null};
+function playIcon(playing){
+  return playing
+    ? '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>'
+    : '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>';
+}
+function stopListen(){
+  if(listen.handle)listen.handle.stop(0.35);
+  if(listen.audioEl){listen.audioEl.pause();listen.audioEl=null;}
+  if(listen.ac){var ac=listen.ac;setTimeout(function(){ac.close().catch(function(){})},600);}
+  listen={handle:null,ac:null,kind:null,audioEl:null};
+  Array.prototype.forEach.call(musicList.children,function(row){
+    var b=row.querySelector(".play"); if(!b)return;
+    b.classList.remove("playing"); b.innerHTML=playIcon(false);
+    var nm=row.querySelector(".tname");
+    b.setAttribute("aria-label",(nm?nm.textContent:"")+" 미리 듣기");
+  });
+}
+function toggleListen(kind,btn){
+  if(listen.kind===kind){stopListen();return}
+  stopListen();
+  if(kind==="none"){toast("음악 없이 저장돼요. 인스타에서 음악을 얹어보세요");return}
+  listen.kind=kind;
+  btn.classList.add("playing"); btn.innerHTML=playIcon(true);
+  btn.setAttribute("aria-label","미리 듣기 멈추기");
+  if(kind==="file"){
+    if(!state.musicFileURL){stopListen();toast("음악 파일을 먼저 골라주세요");return}
+    var a=new Audio(state.musicFileURL); a.loop=true;
+    listen.audioEl=a; a.play().catch(function(){stopListen()});
+    setTimeout(function(){if(listen.kind==="file")stopListen()},30000);
+    return;
+  }
+  try{
+    listen.ac=new (window.AudioContext||window.webkitAudioContext)();
+    listen.handle=startGenerated(listen.ac,kind,30,[listen.ac.destination],function(){
+      if(listen.kind===kind)stopListen();
+    });
+  }catch(e){stopListen()}
+}
+function buildMusicList(){
+  musicList.innerHTML="";
+  var rows=MUSIC_ORDER.map(function(k){
+    return {kind:k,name:TRACKS[k].name,desc:TRACKS[k].desc};
+  });
+  rows.push({kind:"file",name:"내 음악 파일",desc:"가지고 있는 음악을 넣어요 · 길면 자동으로 이어져요"});
+  rows.push({kind:"none",name:"음악 없음",desc:"인스타에서 음악을 얹을 때 좋아요"});
+  rows.forEach(function(r){
+    var row=document.createElement("div");
+    row.className="track"+(state.music===r.kind?" sel":"");
+    row.dataset.kind=r.kind;
+    row.innerHTML=
+      '<button type="button" class="pick" aria-pressed="'+(state.music===r.kind)+'">'+
+        '<span class="tname">'+r.name+'</span><span class="tdesc">'+r.desc+'</span></button>'+
+      '<button type="button" class="play" aria-label="'+r.name+' 미리 듣기">'+playIcon(false)+'</button>';
+    row.querySelector(".pick").addEventListener("click",function(){
+      state.music=r.kind;
+      Array.prototype.forEach.call(musicList.children,function(c){
+        var on=c.dataset.kind===r.kind;
+        c.classList.toggle("sel",on);
+        c.querySelector(".pick").setAttribute("aria-pressed",on?"true":"false");
+      });
+      $("musicFileBox").classList.toggle("show",r.kind==="file");
+      if(r.kind==="file"&&!state.musicFile)$("musicInput").click();
+    });
+    row.querySelector(".play").addEventListener("click",function(){
+      toggleListen(r.kind,this);
+    });
+    musicList.appendChild(row);
+  });
+}
+$("musicPickBtn").addEventListener("click",function(){$("musicInput").click()});
+$("musicInput").addEventListener("change",function(){
+  var f=$("musicInput").files[0]; if(!f)return;
+  stopListen();
+  state.musicFile=f; state.musicBuffer=null;
+  if(state.musicFileURL)URL.revokeObjectURL(state.musicFileURL);
+  state.musicFileURL=URL.createObjectURL(f);
+  $("musicName").textContent="♪ "+f.name;
+  toast("음악이 준비됐어요. ▶ 로 들어보세요");
+});
+
+/* ============================================================
+   Preview playback
+============================================================ */
+var previewRAF=null, previewAudio=null, previewAC=null;
+function stopPreview(){
+  state.playing=false;
+  if(previewRAF)cancelAnimationFrame(previewRAF); previewRAF=null;
+  if(previewAudio){previewAudio.stop();previewAudio=null;}
+  if(previewAC){previewAC.close().catch(function(){});previewAC=null;}
+  pauseAllVideos(null);
+  $("previewBtnText").textContent="미리보기";
+  drawStatic();
+}
+$("previewBtn").addEventListener("click",function(){
+  if(state.making)return;
+  if(state.playing){stopPreview();return}
+  if(!state.items.length){
+    toast("먼저 사진이나 동영상을 넣어주세요");
+    $("dropBtn").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  stopListen();
+  state.playing=true;
+  $("previewBtnText").textContent="멈추기";
+  ensureFonts().then(function(){
+    if(!state.playing)return;
+    var dur=totalDur(), t0=performance.now();
+    lastSceneIdx=0;
+    try{
+      previewAC=new (window.AudioContext||window.webkitAudioContext)();
+      startMusic(previewAC,dur,false).then(function(h){
+        if(state.playing)previewAudio=h; else h.stop();
+      });
+    }catch(e){}
+    (function tick(now){
+      if(!state.playing)return;
+      var t=(now-t0)/1000;
+      if(t>=dur){stopPreview();return}
+      drawFrame(t); syncVideos(t);
+      previewRAF=requestAnimationFrame(tick);
+    })(t0);
+  });
+});
+
+/* ============================================================
+   Make the video
+============================================================ */
+function pickMime(){
+  var list=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4",
+            "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  if(!window.MediaRecorder)return null;
+  for(var i=0;i<list.length;i++)
+    if(MediaRecorder.isTypeSupported(list[i]))return list[i];
+  return "";
+}
+var resultURL=null, wakeLock=null;
+$("cancelBtn").addEventListener("click",function(){state.cancel=true});
+
+$("makeBtn").addEventListener("click",function(){
+  if(state.making)return;
+  if(!state.items.length){
+    toast("먼저 사진이나 동영상을 넣어주세요");
+    $("dropBtn").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  if(!canvas.captureStream||!window.MediaRecorder){
+    toast("이 브라우저에서는 영상 저장이 안 돼요. 크롬으로 열어주세요");
+    return;
+  }
+  stopPreview(); stopListen();
+  state.making=true; state.cancel=false;
+  $("makeBtn").disabled=true; $("previewBtn").disabled=true;
+  $("resultBox").classList.remove("show");
+  $("progressBox").classList.add("show");
+  $("progressFill").style.width="0%";
+  $("progressMsg").textContent="영상을 만들고 있어요… 만드는 동안 이 화면을 그대로 두세요";
+
+  /* export at the chosen quality size */
+  var size=SIZES[state.ratio][state.quality];
+  canvas.width=size[0]; canvas.height=size[1];
+  var dur=totalDur();
+  lastSceneIdx=0;
+  if(navigator.wakeLock){
+    navigator.wakeLock.request("screen").then(function(w){wakeLock=w}).catch(function(){});
+  }
+  var ac=null;
+  try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  /* fonts first, so the first recorded frame already uses them */
+  var musicPromise=ensureFonts().then(function(){
+    return ac?startMusic(ac,dur,true)
+             :{stream:null,stop:function(){}};
+  });
+
+  musicPromise.then(function(music){
+    var stream=canvas.captureStream(30);
+    if(music.stream)music.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
+    var mime=pickMime();
+    var opts={videoBitsPerSecond:BITRATE[state.quality].v,
+              audioBitsPerSecond:BITRATE[state.quality].a};
+    if(mime)opts.mimeType=mime;
+    var rec;
+    try{rec=new MediaRecorder(stream,opts)}
+    catch(e){rec=new MediaRecorder(stream)}
+    var chunks=[];
+    rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+    rec.onstop=function(){
+      music.stop();
+      if(ac)ac.close().catch(function(){});
+      if(wakeLock){wakeLock.release().catch(function(){});wakeLock=null;}
+      pauseAllVideos(null);
+      state.making=false;
+      $("makeBtn").disabled=false; $("previewBtn").disabled=false;
+      $("progressBox").classList.remove("show");
+      resizeCanvas(); drawStatic();
+      if(state.cancel){toast("만들기를 취소했어요");return}
+      var type=rec.mimeType||mime||"video/webm";
+      var ext=type.indexOf("mp4")>=0?"mp4":"webm";
+      var blob=new Blob(chunks,{type:type});
+      if(resultURL)URL.revokeObjectURL(resultURL);
+      resultURL=URL.createObjectURL(blob);
+      $("resultVideo").src=resultURL;
+      var dl=$("downloadBtn");
+      dl.href=resultURL;
+      dl.download=(titleText().replace(/[\\/:*?"<>|]/g,"")||"추억영상")+"."+ext;
+      $("resultNote").textContent="아래에서 바로 재생해 보고, 저장 버튼으로 내려받으세요. ("+
+        ext.toUpperCase()+" 파일, "+fmtBytes(blob.size)+")"+
+        (state.music==="none"?" 인스타에 올릴 때 음악을 추가하면 돼요.":"");
+      $("resultBox").classList.add("show");
+      $("resultBox").scrollIntoView({behavior:"smooth",block:"center"});
+      toast("추억 영상이 완성됐어요!");
+    };
+    rec.start(500);
+    var t0=performance.now();
+    (function tick(now){
+      var t=(now-t0)/1000;
+      if(state.cancel){try{rec.stop()}catch(e){}return}
+      if(t>=dur+0.15){drawFrame(dur-0.01);try{rec.stop()}catch(e){}return}
+      drawFrame(Math.min(t,dur-0.01));
+      syncVideos(Math.min(t,dur-0.01));
+      var pct=Math.min(100,Math.round(t/dur*100));
+      $("progressFill").style.width=pct+"%";
+      $("progressMsg").textContent="영상을 만들고 있어요… "+pct+"% (약 "+
+        fmtDur(Math.max(0,dur-t))+" 남음) · 이 화면을 그대로 두세요";
+      requestAnimationFrame(tick);
+    })(t0);
+  });
+});
+
+/* ---------------- init ---------------- */
+buildMusicList();
+resizeCanvas();
+updateSummary();
+drawStatic();
+ensureFonts().then(drawStatic);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawStatic);
+})();
+</script>
+</body>
+</html>
