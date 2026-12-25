@@ -90,8 +90,8 @@
   .ghost-btn:active{transform:translateY(2px)}
   .ghost-btn.danger{background:#ff5f96;border-color:#ff5f96;color:#fff}
   .ghost-btn.new-video-btn{border-color:#a5dcf5;color:#1f7fab}
-  .new-video-row{text-align:center;margin-top:16px}
-  .new-video-row .new-video-btn{font-size:17px;font-weight:800;padding:13px 30px;min-height:52px;border-width:3px}
+  .new-video-row{text-align:center;margin-top:14px}
+  .new-video-row .new-video-btn{font-size:15.5px;font-weight:800;padding:10px 24px;min-height:46px;border-width:2px}
   .new-video-note{font-size:14px;color:#a87b8a;line-height:1.55;margin:10px 4px 0}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;
     -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
@@ -218,17 +218,19 @@
   .zoom-row .zoom-val{flex:none;font-size:16px;font-weight:800;color:#e7548c;min-width:52px;text-align:right}
   .zoom-row .ghost-btn{flex:none}
   .edit-hint{font-size:14px;color:#a87b8a;line-height:1.55;margin:8px 2px 2px;text-align:center}
-  .btn-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
-  .big-btn{flex:1;min-width:200px;border:0;border-radius:999px;padding:18px 26px;min-height:64px;
-    font-size:21px;font-weight:800;letter-spacing:-.01em;color:#fff;background:#38a8d8;box-shadow:0 7px 0 #1f7fab;
-    display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
-  .big-btn:active{transform:translateY(4px);box-shadow:0 3px 0 #1f7fab}
-  .big-btn.make{background:linear-gradient(90deg,#ff5f96,#ff8a5c);box-shadow:0 7px 0 #d63d72;font-size:23px}
-  .big-btn.make:active{box-shadow:0 3px 0 #d63d72}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn-row .big-btn{white-space:nowrap}
+  .btn-row .big-btn svg{width:22px;height:22px;flex:none}
+  .big-btn{flex:1;min-width:200px;border:0;border-radius:999px;padding:13px 20px;min-height:52px;
+    font-size:18px;font-weight:800;letter-spacing:-.01em;color:#fff;background:#38a8d8;box-shadow:0 5px 0 #1f7fab;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+  .big-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #1f7fab}
+  .big-btn.make{background:linear-gradient(90deg,#ff5f96,#ff8a5c);box-shadow:0 5px 0 #d63d72;font-size:19px}
+  .big-btn.make:active{box-shadow:0 2px 0 #d63d72}
   .big-btn:disabled{opacity:.45;pointer-events:none}
   .summary{text-align:center;margin-top:16px;color:#97707d;font-size:15.5px;line-height:1.6}
   .summary b{color:#e7548c}
-  .progress{display:none;margin-top:22px}
+  .progress{display:none;margin-top:16px}
   .progress.show{display:block}
   .progress .track{height:26px;border-radius:999px;background:#ffe9f2;border:3px solid #ffd3e2;overflow:hidden}
   .progress .fill{height:100%;width:0%;border-radius:999px;
@@ -383,8 +385,8 @@
     .zoom-row input[type="range"]{order:4;flex:1 1 100%;min-width:0}
     .zoom-row .zoom-val{margin-left:auto}
     .btn-row{flex-direction:column;gap:12px}
-    .big-btn{min-width:0;width:100%;min-height:60px;font-size:20px;padding:16px 18px}
-    .big-btn.make{font-size:21px}
+    .big-btn{min-width:0;width:100%;min-height:48px;font-size:16px;padding:11px 14px}
+    .big-btn.make{font-size:17px}
     .modal .sheet{padding:20px 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
       max-height:92dvh;overflow-y:auto}
     .modal .mimg{max-height:190px}
@@ -496,11 +498,13 @@
     .zoom-row .zoom-val{font-size:14.5px;min-width:44px}
     .edit-hint{font-size:12.5px;line-height:1.45;margin-top:6px}
     .summary{margin-top:10px;font-size:13.5px;line-height:1.5}
-    .btn-row{flex-direction:row;gap:8px;margin-top:12px}
-    .big-btn{min-height:52px;font-size:16.5px;padding:12px 8px;gap:6px}
-    .big-btn svg{width:20px;height:20px;flex:none}
-    .big-btn.make{font-size:17px}
-    .progress{margin-top:14px}
+    .btn-row{flex-direction:row;flex-wrap:nowrap;gap:8px;margin-top:10px}
+    .big-btn{width:auto;min-height:46px;font-size:15px;padding:10px 6px;gap:5px}
+    .big-btn svg{width:18px;height:18px;flex:none}
+    .big-btn.make{font-size:15.5px}
+    .progress{margin-top:12px}
+    .new-video-row{margin-top:12px}
+    .new-video-row .new-video-btn{font-size:15px;padding:9px 22px;min-height:44px}
     .progress .track{height:20px}
     .progress .msg{font-size:15px;margin-top:8px}
     .modal .sheet{padding:16px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -521,8 +525,8 @@
   @media(max-width:359px){
     .hero h1{font-size:30px}
     .grid{grid-template-columns:repeat(4,1fr)}
-    .big-btn{font-size:15.5px}
-    .big-btn.make{font-size:16px}
+    .big-btn{font-size:14.5px}
+    .big-btn.make{font-size:15px}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -709,14 +713,14 @@
       </button>
     </div>
 
-    <div class="new-video-row">
-      <button type="button" class="ghost-btn new-video-btn">+ 새 동영상 만들기</button>
-    </div>
-
     <div class="progress" id="progressBox" role="status">
       <div class="track"><div class="fill" id="progressFill"></div></div>
       <div class="msg" id="progressMsg">영상을 저장하고 있어요…</div>
       <div class="cancel-row"><button type="button" class="ghost-btn" id="cancelBtn">저장 취소</button></div>
+    </div>
+
+    <div class="new-video-row">
+      <button type="button" class="ghost-btn new-video-btn">+ 새 동영상 만들기</button>
     </div>
 
   </section>
