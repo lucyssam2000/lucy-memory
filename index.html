@@ -147,6 +147,11 @@
   .chip.mint[aria-pressed="true"]{background:#2fbf8f;border-color:#2fbf8f;box-shadow:0 5px 0 #1d966e}
   .fit-label{margin-top:20px}
   #fitChips .chip{flex:1 1 132px;max-width:100%}
+  #clipChips .chip{flex:1 1 150px;max-width:100%}
+  .vol-row{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+  .vol-row label{font-size:16px;font-weight:700;color:#5b3a44;flex:none}
+  .vol-row input[type="range"]{flex:1 1 150px;min-width:130px;height:36px;accent-color:#ffb020;cursor:pointer}
+  .vol-row .vol-val{flex:none;font-size:16px;font-weight:800;color:#d98300;min-width:52px;text-align:right}
   .fit-hint{font-size:14px;color:#a87b8a;line-height:1.55;margin:10px 2px 0}
 
   /* ---------- music list ---------- */
@@ -367,6 +372,19 @@
         <span class="fname" id="musicName">아직 고른 음악이 없어요</span>
         <input class="sr-only" type="file" id="musicInput" accept="audio/*" aria-label="음악 파일 고르기">
       </div>
+      <div class="vol-row">
+        <label for="musicVolRange">음악 크기</label>
+        <input type="range" id="musicVolRange" min="0" max="100" step="1" value="85"
+               aria-label="배경음악 크기">
+        <span class="vol-val" id="musicVolVal">85%</span>
+      </div>
+      <span class="label fit-label" id="clipLabel">동영상 소리</span>
+      <div class="chips" id="clipChips" role="group" aria-labelledby="clipLabel">
+        <button type="button" class="chip mint" data-clip="voice" aria-pressed="true">목소리 살리기<small>동영상에선 음악이 꺼져요</small></button>
+        <button type="button" class="chip mint" data-clip="duck" aria-pressed="false">음악 살짝 깔기<small>동영상에선 음악이 아주 작아져요</small></button>
+        <button type="button" class="chip mint" data-clip="music" aria-pressed="false">음악만<small>동영상 소리는 안 나와요</small></button>
+      </div>
+      <p class="fit-hint">동영상이 나올 때는 음악이 자동으로 꺼져서 목소리가 또렷하게 들려요. 사진으로 돌아오면 음악이 다시 나와요.</p>
       <div class="insta-tip"><b>인스타 릴스 팁</b> · 인기 음악을 얹고 싶으면 <b>음악 없음</b>으로 저장한 뒤,
         인스타에서 릴스를 올릴 때 음악을 추가하면 돼요. 그게 제일 자연스러워요.</div>
     </div>
@@ -390,7 +408,8 @@
         </div>
       </div>
       <p class="note">사진은 넣을 때 자동으로 크기를 줄여 가볍게 만들어요. 동영상은 영상을 만들 때
-        고른 화질로 다시 압축돼서 용량이 줄어요. 동영상 원래 소리는 나지 않고 배경음악만 나와요.</p>
+        고른 화질로 다시 압축돼서 용량이 줄어요. 동영상이 나올 때는 원래 소리(목소리)가 나오고
+        배경음악은 자동으로 꺼져요. 위 '동영상 소리'에서 바꿀 수 있어요.</p>
     </details>
   </section>
 
@@ -500,6 +519,7 @@ var TITLE_DUR=2.6, END_DUR=3.0;
 var state={
   items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape", fit:"fill",
   music:"piano", musicFile:null, musicBuffer:null, musicFileURL:null,
+  clipAudio:"voice", musicVol:85,
   quality:"normal", qualityTouched:false, videoCap:10,
   editId:null, previewMode:"title", previewT:0,
   playing:false, making:false, cancel:false, adding:false
@@ -666,6 +686,16 @@ chipGroup("qualityChips","data-quality",function(v){
 });
 chipGroup("capChips","data-cap",function(v){
   state.videoCap=parseInt(v,10); autoDefaults(); updateSummary(); drawStatic();
+});
+chipGroup("clipChips","data-clip",function(v){
+  state.clipAudio=v;
+});
+$("musicVolRange").addEventListener("input",function(){
+  state.musicVol=parseInt(this.value,10);
+  $("musicVolVal").textContent=state.musicVol+"%";
+  var v=state.musicVol/100;
+  if(typeof listen!=="undefined"&&listen.handle&&listen.handle.setLevel)listen.handle.setLevel(v);
+  if(typeof audioSession!=="undefined"&&audioSession&&audioSession.setLevel)audioSession.setLevel(v);
 });
 $("titleInput").addEventListener("input",function(){state.previewMode="title";drawStatic();refreshFontsSoon()});
 $("endingInput").addEventListener("input",function(){state.previewMode="title";drawStatic();refreshFontsSoon()});
@@ -876,6 +906,7 @@ function removeItem(id){
   if(idx<0)return;
   var it=state.items[idx];
   URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
+  if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
   if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
   state.items.splice(idx,1);
   if(state.editId===id){
@@ -900,6 +931,7 @@ $("clearBtn").addEventListener("click",function(){
   clearTimeout(clearTimer); resetClear();
   state.items.forEach(function(it){
     URL.revokeObjectURL(it.url); URL.revokeObjectURL(it.thumbUrl);
+    if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
     if(it.videoEl){it.videoEl.pause();it.videoEl.removeAttribute("src");}
   });
   state.items=[]; state.editId=null; state.previewMode="title";
@@ -1911,11 +1943,12 @@ function geomFor(it,index,prog,dur,sz,W,H){
     var amtW=dur<=1.2?0.015:0.028, dirW=index%2===0?1:-1;
     zoom=dirW>0?(1-amtW)+amtW*prog:1-amtW*prog;
   }else{
-    var amt=dur<=1.2?0.05:0.10, dir=index%2===0?1:-1;
-    zoom=1.03+amt*(dir>0?prog:1-prog);
+    /* gentle drift only — a big pan reads as shaking */
+    var amt=dur<=1.2?0.03:0.055, dir=index%2===0?1:-1;
+    zoom=1.02+amt*(dir>0?prog:1-prog);
     var dwA=sz[0]*g.base*zoom, dhA=sz[1]*g.base*zoom;
-    offX=dir*(prog-0.5)*0.5*(dwA-f.w)/2;
-    offY=(index%3-1)*(prog-0.5)*0.35*(dhA-f.h)/2;
+    offX=dir*(prog-0.5)*0.22*(dwA-f.w)/2;
+    offY=(index%3-1)*(prog-0.5)*0.16*(dhA-f.h)/2;
   }
   g.zoom=zoom;
   g.dw=sz[0]*g.base*zoom; g.dh=sz[1]*g.base*zoom;
@@ -2260,6 +2293,7 @@ function syncVideos(t){
   var active=null;
   if(scene.type==="item"&&scene.item.kind==="video"){
     var v=ensureVideo(scene.item); active=scene.item;
+    ensureClipAudio(scene.item);
     if(v.readyState>=1&&Math.abs(v.currentTime-local)>0.45){
       try{v.currentTime=Math.min(local,Math.max(0,(scene.item.duration||local)-0.05))}catch(e){}
     }
@@ -2468,26 +2502,65 @@ function ensureTrackBuffer(ac,kind){
     .then(function(buf){return ac.decodeAudioData(buf.slice(0))})
     .then(function(decoded){trackBuffers[kind]=decoded;return decoded});
 }
-function musicGraph(ac,dests){
+/* One shared AudioContext for the whole page: a video element can be
+   bound to a MediaElementSource only once, so preview / render /
+   listen must all reuse the same context or clip voices break. */
+var sharedAC=null;
+function getAC(){
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!sharedAC){try{sharedAC=new AC()}catch(e){return null}}
+  if(sharedAC.state==="suspended"&&sharedAC.resume)
+    sharedAC.resume().catch(function(){});
+  return sharedAC;
+}
+function musicGraph(ac,dests,level){
   var master=ac.createGain(); master.gain.value=0;
+  /* user volume lives on its own node so the slider can move it live
+     without disturbing the fade / ducking automation on master */
+  var levelGain=ac.createGain();
+  levelGain.gain.value=(typeof level==="number")?level:state.musicVol/100;
   var comp=ac.createDynamicsCompressor();
   comp.threshold.value=-18; comp.ratio.value=4;
-  master.connect(comp);
+  master.connect(levelGain); levelGain.connect(comp);
   dests.forEach(function(d){comp.connect(d)});
-  return {master:master,
-    disconnect:function(){try{master.disconnect();comp.disconnect()}catch(e){}}};
+  return {master:master,levelGain:levelGain,
+    disconnect:function(){try{master.disconnect();levelGain.disconnect();comp.disconnect()}catch(e){}}};
 }
 
-/* Built-in track or user file: crossfade loop so the join is inaudible */
-function startFileMusic(ac,buffer,dur,dests,onEnded){
-  var g=musicGraph(ac,dests);
+/* Built-in track or user file: crossfade loop so the join is inaudible.
+   opts.duckWindows = [[start,end],...] timeline seconds where a video
+   clip plays: music fades right down there so voices are clear, then
+   fades back up for the photos. opts.duckLevel 0 = music off. */
+function startFileMusic(ac,buffer,dur,dests,onEnded,opts){
+  opts=opts||{};
+  var g=musicGraph(ac,dests,opts.level);
   var D=buffer.duration;
-  var t0=ac.currentTime+0.08, end=t0+dur;
-  g.master.gain.setValueAtTime(0,t0);
-  g.master.gain.linearRampToValueAtTime(0.95,t0+Math.min(1.2,dur*0.2));
+  var t0=(typeof opts.startAt==="number")?opts.startAt:ac.currentTime+0.08;
+  var end=t0+dur;
+  var duckLevel=(typeof opts.duckLevel==="number")?opts.duckLevel:0;
+  var fadeIn=Math.min(1.2,dur*0.2);
+  var pts=[[0,0],[fadeIn,1]];
+  (opts.duckWindows||[]).forEach(function(w){
+    var downStart=Math.max(fadeIn,w[0]-0.5);
+    pts.push([downStart,1]);
+    pts.push([Math.max(downStart+0.05,Math.min(w[0],dur)),duckLevel]);
+    pts.push([Math.min(w[1],dur),duckLevel]);
+    pts.push([Math.min(dur,w[1]+0.6),1]);
+  });
   var fadeOut=Math.min(2.8,dur*0.25);
-  g.master.gain.setValueAtTime(0.95,Math.max(t0,end-fadeOut));
-  g.master.gain.linearRampToValueAtTime(0.0001,end);
+  var lastT=pts[pts.length-1][0], lastV=pts[pts.length-1][1];
+  var fadeStart=Math.max(dur-fadeOut,lastT);
+  if(fadeStart<dur-0.05)pts.push([fadeStart,lastV]);
+  pts.push([dur,0.0001]);
+  var prevT=-1;
+  pts.forEach(function(p){
+    var t=Math.max(p[0],prevT+0.01);
+    if(t>dur)t=dur;
+    if(prevT<0)g.master.gain.setValueAtTime(p[1],t0+t);
+    else g.master.gain.linearRampToValueAtTime(p[1],t0+t);
+    prevT=t;
+  });
   var xf=D>6?Math.min(2.5,D*0.25):0;
   var step=Math.max(0.5,D-xf);
   var nextStart=t0, stopped=false, sources=[];
@@ -2530,7 +2603,9 @@ function startFileMusic(ac,buffer,dur,dests,onEnded){
       g.disconnect();
     },(fadeSec||0.4)*1000+300);
   }
-  return {stop:stop};
+  return {stop:stop,setLevel:function(v){
+    try{g.levelGain.gain.setTargetAtTime(v,ac.currentTime,0.05)}catch(e){}
+  }};
 }
 function ensureMusicBuffer(ac){
   if(state.musicBuffer)return Promise.resolve(state.musicBuffer);
@@ -2539,55 +2614,143 @@ function ensureMusicBuffer(ac){
     .then(function(buf){return ac.decodeAudioData(buf)})
     .then(function(decoded){state.musicBuffer=decoded;return decoded});
 }
-/* dur seconds; forRecording adds a stream destination + speaker monitor */
-function startMusic(ac,dur,forRecording){
-  if(state.music==="none")return Promise.resolve({stream:null,stop:function(){}});
-  var dests=[],stream=null;
-  if(forRecording){
-    var sd=ac.createMediaStreamDestination();
-    stream=sd.stream; dests.push(sd);
-    var mon=ac.createGain(); mon.gain.value=0.55; mon.connect(ac.destination);
-    dests.push(mon);
-  }else{
-    dests.push(ac.destination);
-  }
+/* Load the chosen music (or null for none / unreadable). Clip voices
+   still play even when there is no music. */
+function loadMusicBuffer(ac){
+  if(state.music==="none")return Promise.resolve(null);
   if(state.music==="file"){
     if(!state.musicFile){
       toast("음악 파일을 먼저 골라주세요");
-      return Promise.resolve({stream:null,stop:function(){}});
+      return Promise.resolve(null);
     }
     return ensureMusicBuffer(ac).then(function(buffer){
-      if(!buffer)return {stream:null,stop:function(){}};
-      var h=startFileMusic(ac,buffer,dur,dests);
-      return {stream:stream,stop:function(){h.stop(0.3)}};
+      return buffer||null;
     }).catch(function(){
       toast("음악 파일을 읽지 못했어요. 영상만 만들게요");
-      return {stream:null,stop:function(){}};
+      return null;
     });
   }
-  return ensureTrackBuffer(ac,state.music).then(function(buffer){
-    var h2=startFileMusic(ac,buffer,dur,dests);
-    return {stream:stream,stop:function(){h2.stop(0.3)}};
-  }).catch(function(){
+  return ensureTrackBuffer(ac,state.music).catch(function(){
     toast("음악을 불러오지 못했어요. 영상만 만들게요");
-    return {stream:null,stop:function(){}};
+    return null;
   });
+}
+
+/* Timeline windows where a video clip is on screen (merged when
+   clips sit close together, so the music does not pump up and down
+   between back-to-back clips). */
+function duckWindows(){
+  if(state.clipAudio==="music")return [];
+  var wins=[];
+  scenes().forEach(function(sc){
+    if(sc.type==="item"&&sc.item.kind==="video")
+      wins.push([sc.start,sc.start+sc.dur]);
+  });
+  var merged=[];
+  wins.forEach(function(w){
+    var last=merged[merged.length-1];
+    if(last&&w[0]-last[1]<1.0)last[1]=Math.max(last[1],w[1]);
+    else merged.push([w[0],w[1]]);
+  });
+  return merged;
+}
+function hasAudibleClips(){
+  return state.clipAudio!=="music"&&state.items.some(function(it){
+    return it.kind==="video";
+  });
+}
+
+/* ---- clip voices ----
+   Each clip element gets one MediaElementSource (cached on the item)
+   feeding a gain that connects to the current session's mix bus.
+   Outside a session the gain is disconnected, so clips stay silent
+   while editing. syncVideos calls ensureClipAudio for the clip on
+   screen; paused clips make no sound either way. */
+var audioSession=null;
+function ensureClipAudio(it){
+  if(!audioSession)return;
+  var v=ensureVideo(it), ac=audioSession.ac;
+  if(!it._audioGain||it._audioAC!==ac){
+    try{
+      var src=ac.createMediaElementSource(v);
+      var gain=ac.createGain();
+      src.connect(gain);
+      it._audioSrc=src; it._audioGain=gain; it._audioAC=ac;
+    }catch(e){
+      /* cannot route this clip through WebAudio: at least let the
+         speakers hear it during preview */
+      it._audioGain=null;
+      v.muted=(state.clipAudio==="music");
+      return;
+    }
+  }
+  it._audioGain.gain.value=(state.clipAudio==="music")?0:1;
+  try{it._audioGain.connect(audioSession.input)}catch(e){}
+  v.muted=false; v.volume=1;
+}
+function disconnectClipAudio(){
+  state.items.forEach(function(it){
+    if(it._audioGain){try{it._audioGain.disconnect()}catch(e){}}
+  });
+}
+
+/* One mix bus for music + clip voices. Preview sends it to the
+   speakers; recording sends it to a stream (what lands in the file)
+   plus a speaker monitor, so what you hear is what gets saved. */
+function startSessionAudio(ac,buffer,dur,forRecording){
+  var input=ac.createGain();
+  var comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-12; comp.ratio.value=3;
+  input.connect(comp);
+  var stream=null;
+  if(forRecording){
+    var sd=ac.createMediaStreamDestination();
+    stream=sd.stream; comp.connect(sd);
+    var mon=ac.createGain(); mon.gain.value=0.9;
+    comp.connect(mon); mon.connect(ac.destination);
+  }else{
+    comp.connect(ac.destination);
+  }
+  var startAt=ac.currentTime+0.12;
+  var musicHandle=buffer?startFileMusic(ac,buffer,dur,[input],null,{
+    startAt:startAt,
+    duckWindows:duckWindows(),
+    duckLevel:(state.clipAudio==="voice")?0:0.07,
+    level:state.musicVol/100
+  }):null;
+  var session={
+    ac:ac,input:input,startAt:startAt,
+    stream:(buffer||hasAudibleClips())?stream:null,
+    setLevel:function(v){if(musicHandle)musicHandle.setLevel(v)},
+    stop:function(){
+      if(musicHandle)musicHandle.stop(0.3);
+      disconnectClipAudio();
+      if(audioSession===session)audioSession=null;
+      setTimeout(function(){
+        try{input.disconnect();comp.disconnect()}catch(e){}
+      },800);
+    }
+  };
+  audioSession=session;
+  return session;
 }
 
 /* ---------------- music picker UI + preview listen ---------------- */
 var musicList=$("musicList");
 var listen={handle:null,ac:null,kind:null,audioEl:null,timer:null,blobUrl:null};
+var listenToken=0;
 function playIcon(playing){
   return playing
     ? '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>'
     : '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>';
 }
 function stopListen(){
+  listenToken++;
   if(listen.handle)listen.handle.stop(0.35);
   if(listen.audioEl){listen.audioEl.pause();listen.audioEl=null;}
   if(listen.timer)clearTimeout(listen.timer);
   if(listen.blobUrl)URL.revokeObjectURL(listen.blobUrl);
-  if(listen.ac){var ac=listen.ac;setTimeout(function(){ac.close().catch(function(){})},600);}
+  /* the shared AudioContext stays open — clip voices depend on it */
   listen={handle:null,ac:null,kind:null,audioEl:null,timer:null,blobUrl:null};
   Array.prototype.forEach.call(musicList.children,function(row){
     var b=row.querySelector(".play"); if(!b)return;
@@ -2608,7 +2771,7 @@ function listenFallback(kind){
   }
   function playUrl(url){
     if(listen.kind!==kind)return;
-    var a=new Audio(url); a.loop=true;
+    var a=new Audio(url); a.loop=true; a.volume=state.musicVol/100;
     listen.audioEl=a;
     listen.timer=setTimeout(function(){if(listen.kind===kind)stopListen()},30000);
     a.play().catch(fail);
@@ -2630,25 +2793,25 @@ function toggleListen(kind,btn){
   if(kind==="none"){toast("음악 없이 저장돼요. 인스타에서 음악을 얹어보세요");return}
   if(kind==="file"&&!state.musicFile){toast("음악 파일을 먼저 골라주세요");return}
   listen.kind=kind;
+  var token=++listenToken;
   btn.classList.add("playing"); btn.innerHTML=playIcon(true);
   btn.setAttribute("aria-label","미리 듣기 멈추기");
-  var AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC){listenFallback(kind);return}
+  var ac=getAC();
+  if(!ac){listenFallback(kind);return}
+  listen.ac=ac;
   /* Same fetch-bytes + decodeAudioData path the video render uses,
      so preview listen works identically from assets/*.mp3 and from
      a single exported HTML file with inlined data: URIs. */
-  var ac=new AC(); listen.ac=ac;
-  if(ac.resume)ac.resume();
   var bufPromise=kind==="file"?ensureMusicBuffer(ac):ensureTrackBuffer(ac,kind);
   bufPromise.then(function(buffer){
-    if(listen.kind!==kind||listen.ac!==ac){ac.close().catch(function(){});return}
+    if(listenToken!==token||listen.kind!==kind)return;
     if(!buffer)throw new Error("no music buffer");
     listen.handle=startFileMusic(ac,buffer,30,[ac.destination],function(){
-      if(listen.kind===kind)stopListen();
-    });
+      if(listenToken===token&&listen.kind===kind)stopListen();
+    },{level:state.musicVol/100});
   }).catch(function(){
-    if(listen.kind!==kind||listen.ac!==ac)return;
-    listen.ac=null; ac.close().catch(function(){});
+    if(listenToken!==token||listen.kind!==kind)return;
+    listen.ac=null;
     listenFallback(kind);
   });
 }
@@ -2698,12 +2861,12 @@ $("musicInput").addEventListener("change",function(){
 /* ============================================================
    Preview playback
 ============================================================ */
-var previewRAF=null, previewAudio=null, previewAC=null;
+var previewRAF=null, previewAudio=null, previewToken=0;
 function stopPreview(){
+  previewToken++;
   state.playing=false;
   if(previewRAF)cancelAnimationFrame(previewRAF); previewRAF=null;
   if(previewAudio){previewAudio.stop();previewAudio=null;}
-  if(previewAC){previewAC.close().catch(function(){});previewAC=null;}
   pauseAllVideos(null);
   $("previewBtnText").textContent="미리보기";
   drawStatic();
@@ -2719,24 +2882,31 @@ $("previewBtn").addEventListener("click",function(){
   stopListen();
   state.playing=true;
   $("previewBtnText").textContent="멈추기";
+  var token=++previewToken;
+  var ac=getAC();
+  /* load music first, then start picture and sound on the same
+     clock so the music ducks exactly when a clip appears */
   ensureFonts().then(function(){
-    if(!state.playing)return;
-    var dur=totalDur(), t0=performance.now();
+    return ac?loadMusicBuffer(ac):null;
+  }).then(function(buffer){
+    if(!state.playing||previewToken!==token)return;
+    var dur=totalDur();
     lastSceneIdx=0;
-    try{
-      previewAC=new (window.AudioContext||window.webkitAudioContext)();
-      startMusic(previewAC,dur,false).then(function(h){
-        if(state.playing)previewAudio=h; else h.stop();
-      });
-    }catch(e){}
+    var delay=0;
+    if(ac){
+      previewAudio=startSessionAudio(ac,buffer,dur,false);
+      delay=Math.max(0,(previewAudio.startAt-ac.currentTime)*1000);
+    }
+    var t0=performance.now()+delay;
     (function tick(now){
-      if(!state.playing)return;
+      if(!state.playing||previewToken!==token)return;
       var t=(now-t0)/1000;
       if(t>=dur){stopPreview();return}
+      t=Math.max(0,t);
       state.previewT=t;
       drawFrame(t); syncVideos(t);
       previewRAF=requestAnimationFrame(tick);
-    })(t0);
+    })(performance.now());
   });
 });
 
@@ -2781,15 +2951,16 @@ $("makeBtn").addEventListener("click",function(){
   if(navigator.wakeLock){
     navigator.wakeLock.request("screen").then(function(w){wakeLock=w}).catch(function(){});
   }
-  var ac=null;
-  try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  /* fonts first, so the first recorded frame already uses them */
+  var ac=getAC();
+  /* fonts + music first, so picture, music and clip voices all
+     start on the same clock and ducking lines up with the clips */
   var musicPromise=ensureFonts().then(function(){
-    return ac?startMusic(ac,dur,true)
-             :{stream:null,stop:function(){}};
+    return ac?loadMusicBuffer(ac):null;
   });
 
-  musicPromise.then(function(music){
+  musicPromise.then(function(buffer){
+    var music=ac?startSessionAudio(ac,buffer,dur,true)
+                :{stream:null,startAt:0,stop:function(){}};
     var stream=canvas.captureStream(30);
     if(music.stream)music.stream.getAudioTracks().forEach(function(tr){stream.addTrack(tr)});
     var mime=pickMime();
@@ -2803,7 +2974,6 @@ $("makeBtn").addEventListener("click",function(){
     rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
     rec.onstop=function(){
       music.stop();
-      if(ac)ac.close().catch(function(){});
       if(wakeLock){wakeLock.release().catch(function(){});wakeLock=null;}
       pauseAllVideos(null);
       state.making=false;
@@ -2828,11 +2998,13 @@ $("makeBtn").addEventListener("click",function(){
       toast("추억 영상이 완성됐어요!");
     };
     rec.start(500);
-    var t0=performance.now();
+    var delay=ac?Math.max(0,(music.startAt-ac.currentTime)*1000):0;
+    var t0=performance.now()+delay;
     (function tick(now){
       var t=(now-t0)/1000;
       if(state.cancel){try{rec.stop()}catch(e){}return}
       if(t>=dur+0.15){drawFrame(dur-0.01);try{rec.stop()}catch(e){}return}
+      t=Math.max(0,t);
       drawFrame(Math.min(t,dur-0.01));
       syncVideos(Math.min(t,dur-0.01));
       var pct=Math.min(100,Math.round(t/dur*100));
