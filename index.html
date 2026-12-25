@@ -2427,12 +2427,37 @@ var TRACKS={
 };
 var MUSIC_ORDER=["piano","orgel","acoustic","bright"];
 var trackBytes={}, trackBuffers={};
+/* Single-file export inlines each track as a data: URI, often typed
+   application/octet-stream, which an <audio> element refuses to play.
+   So music is always handled as raw bytes and decoded with
+   decodeAudioData (or re-wrapped as an audio/mpeg blob) — the track
+   src is never handed to an audio element directly. */
+function dataUriBytes(uri){
+  var comma=uri.indexOf(",");
+  var meta=uri.slice(0,comma), data=uri.slice(comma+1);
+  var bytes, i;
+  if(meta.indexOf(";base64")>=0){
+    var bin=atob(data.replace(/\s/g,""));
+    bytes=new Uint8Array(bin.length);
+    for(i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  }else{
+    var text=decodeURIComponent(data);
+    bytes=new Uint8Array(text.length);
+    for(i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i)&0xff;
+  }
+  return bytes.buffer;
+}
 function fetchTrack(kind){
   if(!trackBytes[kind]){
-    trackBytes[kind]=fetch(TRACKS[kind].src).then(function(r){
-      if(!r.ok)throw new Error("music fetch "+r.status);
-      return r.arrayBuffer();
-    });
+    var src=TRACKS[kind].src;
+    if(src.slice(0,5)==="data:"){
+      trackBytes[kind]=Promise.resolve().then(function(){return dataUriBytes(src)});
+    }else{
+      trackBytes[kind]=fetch(src).then(function(r){
+        if(!r.ok)throw new Error("music fetch "+r.status);
+        return r.arrayBuffer();
+      });
+    }
     trackBytes[kind].catch(function(){delete trackBytes[kind]});
   }
   return trackBytes[kind];
@@ -2551,7 +2576,7 @@ function startMusic(ac,dur,forRecording){
 
 /* ---------------- music picker UI + preview listen ---------------- */
 var musicList=$("musicList");
-var listen={handle:null,ac:null,kind:null,audioEl:null};
+var listen={handle:null,ac:null,kind:null,audioEl:null,timer:null,blobUrl:null};
 function playIcon(playing){
   return playing
     ? '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg>'
@@ -2560,8 +2585,10 @@ function playIcon(playing){
 function stopListen(){
   if(listen.handle)listen.handle.stop(0.35);
   if(listen.audioEl){listen.audioEl.pause();listen.audioEl=null;}
+  if(listen.timer)clearTimeout(listen.timer);
+  if(listen.blobUrl)URL.revokeObjectURL(listen.blobUrl);
   if(listen.ac){var ac=listen.ac;setTimeout(function(){ac.close().catch(function(){})},600);}
-  listen={handle:null,ac:null,kind:null,audioEl:null};
+  listen={handle:null,ac:null,kind:null,audioEl:null,timer:null,blobUrl:null};
   Array.prototype.forEach.call(musicList.children,function(row){
     var b=row.querySelector(".play"); if(!b)return;
     b.classList.remove("playing"); b.innerHTML=playIcon(false);
@@ -2569,18 +2596,61 @@ function stopListen(){
     b.setAttribute("aria-label",(nm?nm.textContent:"")+" 미리 듣기");
   });
 }
+/* Fallback if WebAudio decoding fails: re-wrap the raw bytes as an
+   audio/mpeg blob so the audio element gets a type it accepts,
+   even when the exported single file inlined the track as
+   data:application/octet-stream. */
+function listenFallback(kind){
+  function fail(){
+    if(listen.kind!==kind)return;
+    stopListen();
+    toast("음악을 재생하지 못했어요. 다시 눌러보세요");
+  }
+  function playUrl(url){
+    if(listen.kind!==kind)return;
+    var a=new Audio(url); a.loop=true;
+    listen.audioEl=a;
+    listen.timer=setTimeout(function(){if(listen.kind===kind)stopListen()},30000);
+    a.play().catch(fail);
+  }
+  if(kind==="file"){
+    if(state.musicFileURL)playUrl(state.musicFileURL); else fail();
+    return;
+  }
+  fetchTrack(kind).then(function(buf){
+    if(listen.kind!==kind)return;
+    var url=URL.createObjectURL(new Blob([buf],{type:"audio/mpeg"}));
+    listen.blobUrl=url;
+    playUrl(url);
+  }).catch(fail);
+}
 function toggleListen(kind,btn){
   if(listen.kind===kind){stopListen();return}
   stopListen();
   if(kind==="none"){toast("음악 없이 저장돼요. 인스타에서 음악을 얹어보세요");return}
+  if(kind==="file"&&!state.musicFile){toast("음악 파일을 먼저 골라주세요");return}
   listen.kind=kind;
   btn.classList.add("playing"); btn.innerHTML=playIcon(true);
   btn.setAttribute("aria-label","미리 듣기 멈추기");
-  var url=kind==="file"?state.musicFileURL:TRACKS[kind].src;
-  if(!url){stopListen();toast("음악 파일을 먼저 골라주세요");return}
-  var a=new Audio(url); a.loop=true;
-  listen.audioEl=a; a.play().catch(function(){stopListen()});
-  setTimeout(function(){if(listen.kind===kind)stopListen()},30000);
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){listenFallback(kind);return}
+  /* Same fetch-bytes + decodeAudioData path the video render uses,
+     so preview listen works identically from assets/*.mp3 and from
+     a single exported HTML file with inlined data: URIs. */
+  var ac=new AC(); listen.ac=ac;
+  if(ac.resume)ac.resume();
+  var bufPromise=kind==="file"?ensureMusicBuffer(ac):ensureTrackBuffer(ac,kind);
+  bufPromise.then(function(buffer){
+    if(listen.kind!==kind||listen.ac!==ac){ac.close().catch(function(){});return}
+    if(!buffer)throw new Error("no music buffer");
+    listen.handle=startFileMusic(ac,buffer,30,[ac.destination],function(){
+      if(listen.kind===kind)stopListen();
+    });
+  }).catch(function(){
+    if(listen.kind!==kind||listen.ac!==ac)return;
+    listen.ac=null; ac.close().catch(function(){});
+    listenFallback(kind);
+  });
 }
 function buildMusicList(){
   musicList.innerHTML="";
