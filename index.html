@@ -257,20 +257,17 @@
     padding:14px 26px;font-size:16px;font-weight:600;z-index:100;opacity:0;
     transition:transform .3s,opacity .3s;max-width:92vw;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.25)}
   .toast.show{transform:translate(-50%,0);opacity:1}
-  /* undo: floats bottom-right whenever there is a last action to
-     take back, so it is reachable from whichever step the work is in */
-  .undo-btn{position:fixed;right:16px;z-index:85;
-    bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
-    display:inline-flex;align-items:center;gap:7px;max-width:min(92vw,440px);
-    background:#fff;border:3px solid #ffb3cd;color:#c24d7c;border-radius:999px;
-    padding:11px 18px;min-height:50px;font-size:15.5px;font-weight:800;
-    box-shadow:0 6px 0 rgba(255,143,184,.55),0 14px 28px rgba(140,60,95,.22)}
-  .undo-btn[hidden]{display:none}
-  .undo-btn svg{flex:none}
-  .undo-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .undo-btn:active{transform:translateY(3px);
-    box-shadow:0 3px 0 rgba(255,143,184,.55),0 10px 20px rgba(140,60,95,.20)}
-  body.making .undo-btn{display:none}
+  /* undo / redo: two round arrow icons at the right end of the
+     "3 영상 저장하기" title row */
+  .undo-redo{margin-left:auto;display:flex;gap:8px;flex:none}
+  .undo-redo button{width:46px;height:46px;border-radius:50%;padding:0;
+    display:grid;place-items:center;background:#fff;border:3px solid #ffb3cd;
+    color:#c24d7c;box-shadow:0 4px 0 rgba(255,143,184,.55)}
+  .undo-redo button svg{display:block}
+  .undo-redo button:active:not(:disabled){transform:translateY(3px);
+    box-shadow:0 1px 0 rgba(255,143,184,.55)}
+  .undo-redo button:disabled{opacity:.32;box-shadow:0 4px 0 rgba(255,179,205,.35)}
+  body.making .undo-redo button{opacity:.32;pointer-events:none}
   .foot{text-align:center;color:#c09aa6;font-size:14px;margin-top:34px;line-height:1.7}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .big-btn[hidden]{display:none}
@@ -529,8 +526,8 @@
     .modal .mbtns{gap:8px;margin-top:10px}
     .modal .mbtns .big-btn{font-size:15px;padding:10px 6px;min-height:48px}
     .toast{font-size:14px;padding:11px 16px}
-    .undo-btn{right:12px;font-size:14.5px;padding:10px 15px;min-height:46px;
-      bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .undo-redo{gap:6px}
+    .undo-redo button{width:42px;height:42px;border-width:2.5px}
     .foot{font-size:12px;margin-top:22px}
     input[type="range"]::-webkit-slider-thumb{width:24px;height:24px;border-width:3px;margin-top:-7px}
     input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-width:3px}
@@ -687,7 +684,16 @@
 
   <!-- 03 저장하기 -->
   <section class="card" aria-labelledby="h-make">
-    <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 저장하기</h2></div>
+    <div class="card-head"><span class="num n3">3</span><h2 id="h-make">영상 저장하기</h2>
+      <div class="undo-redo">
+        <button type="button" id="undoBtn" aria-label="되돌리기" title="되돌리기" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 017 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" id="redoBtn" aria-label="다시하기" title="다시하기" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 14l5-5-5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9h-9a7 7 0 00-7 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
 
     <div class="stage" style="margin-top:16px">
       <div class="screen" id="screenBox">
@@ -760,11 +766,6 @@
   </div>
 </div>
 
-<button type="button" class="undo-btn" id="undoBtn" hidden>
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h9a7 7 0 017 7v1" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
-  <span id="undoLabel">되돌리기</span>
-</button>
-
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -826,14 +827,17 @@ function fmtClock(s){
    Every change to the work (adding or deleting scenes, reordering,
    captions, title/ending words, theme, options, music, position &
    size tweaks, and even "새 동영상 만들기") first captures a
-   snapshot of the whole work; the floating 되돌리기 button then
-   restores it, one action at a time. Snapshots only hold references
+   snapshot of the whole work; the 되돌리기 arrow beside the
+   "3 영상 저장하기" title then restores it, one action at a time,
+   and the 다시하기 arrow beside it re-applies what was taken back.
+   Snapshots only hold references
    to the photo/clip blobs, so even 300 scenes stay light, and a
    deleted scene's blob is kept here until its undo step ages out —
    that is what lets a delete (or a fresh start) be undone for real,
    auto-save included.
 ============================================================ */
 var undoStack=[];
+var redoStack=[];
 var pendingMusicPick=null;
 var undoTextPending=null;
 var undoVolPending=null, undoVolTimer=null;
@@ -882,10 +886,19 @@ function undoSnapshotKey(snap){
   });
 }
 function updateUndoBtn(){
-  var btn=$("undoBtn"); if(!btn)return;
+  var btn=$("undoBtn"), rbtn=$("redoBtn");
   var top=undoStack[undoStack.length-1];
-  btn.hidden=!top;
-  if(top)$("undoLabel").textContent=top.label+" 되돌리기";
+  var rtop=redoStack[redoStack.length-1];
+  if(btn){
+    btn.disabled=!top;
+    btn.title=top?top.label+" 되돌리기":"되돌리기";
+    btn.setAttribute("aria-label",btn.title);
+  }
+  if(rbtn){
+    rbtn.disabled=!rtop;
+    rbtn.title=rtop?rtop.label+" 다시하기":"다시하기";
+    rbtn.setAttribute("aria-label",rbtn.title);
+  }
 }
 /* call after a change, with the snapshot taken just before it;
    unchanged work records nothing */
@@ -895,6 +908,8 @@ function recordUndo(label,before){
   if(undoSnapshotKey(before)===undoSnapshotKey(captureUndoSnapshot()))return false;
   undoStack.push({label:label,snap:before});
   if(undoStack.length>40)undoStack.shift();
+  /* a fresh action replaces whatever had been taken back */
+  redoStack.length=0;
   updateUndoBtn();
   return true;
 }
@@ -926,11 +941,17 @@ function finishTransformUndo(){
   var before=undoEditPending; undoEditPending=null;
   recordUndo("위치·크기 조정",before);
 }
-function applyUndo(){
+/* one restore path for both arrows: undo pops the undo stack and
+   parks the current work on the redo stack, redo does the reverse */
+function applyHistory(isRedo){
   if(state.making){toast("영상을 저장하는 중이에요. 끝나면 눌러주세요");return}
   if(state.adding){toast("사진을 넣는 중이에요. 끝나면 눌러주세요");return}
-  var entry=undoStack.pop();
+  var from=isRedo?redoStack:undoStack;
+  var to=isRedo?undoStack:redoStack;
+  var entry=from.pop();
   if(!entry){updateUndoBtn();return}
+  to.push({label:entry.label,snap:captureUndoSnapshot()});
+  if(to.length>40)to.shift();
   updateUndoBtn();
   clearUndoPendings();
   if(state.playing)stopPreview();
@@ -1012,16 +1033,19 @@ function applyUndo(){
     deleteDraftFiles(["music"]);
   }
   saveDraftMeta();
-  toast("되돌렸어요 · "+entry.label);
+  toast((isRedo?"다시 했어요 · ":"되돌렸어요 · ")+entry.label);
 }
-$("undoBtn").addEventListener("click",applyUndo);
+$("undoBtn").addEventListener("click",function(){applyHistory(false)});
+$("redoBtn").addEventListener("click",function(){applyHistory(true)});
 document.addEventListener("keydown",function(e){
-  if(!(e.ctrlKey||e.metaKey)||e.shiftKey)return;
-  if((e.key||"").toLowerCase()!=="z")return;
+  if(!(e.ctrlKey||e.metaKey))return;
+  var key=(e.key||"").toLowerCase();
+  var isRedo=(key==="z"&&e.shiftKey)||key==="y";
+  if(key!=="z"&&!isRedo)return;
   var t=e.target;
   if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
   e.preventDefault();
-  applyUndo();
+  applyHistory(isRedo);
 });
 
 
