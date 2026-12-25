@@ -677,7 +677,7 @@
 
     <div class="btn-row">
       <button type="button" class="big-btn" id="previewBtn">
-        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path id="previewBtnIcon" d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>
         <span id="previewBtnText">미리보기</span>
       </button>
       <button type="button" class="big-btn make" id="makeBtn">
@@ -3268,6 +3268,7 @@ function stopPreview(){
   if(previewAudio){previewAudio.stop();previewAudio=null;}
   pauseAllVideos(null);
   $("previewBtnText").textContent="미리보기";
+  $("previewBtnIcon").setAttribute("d","M7 4.5v15l13-7.5z");
   drawStatic(); updateEditUI();
 }
 $("previewBtn").addEventListener("click",function(){
@@ -3282,6 +3283,7 @@ $("previewBtn").addEventListener("click",function(){
   stopListen();
   state.playing=true;
   $("previewBtnText").textContent="멈추기";
+  $("previewBtnIcon").setAttribute("d","M7 4.5h3.6v15H7zM13.4 4.5H17v15h-3.6z");
   updateEditUI();
   var token=++previewToken;
   var ac=getAC();
