@@ -643,8 +643,8 @@
         </div>
         <span class="label fit-label" id="fitLabel">사진 보이기</span>
         <div class="chips" id="fitChips" role="group" aria-labelledby="fitLabel">
-          <button type="button" class="chip sun" data-fit="fill" aria-pressed="true">꽉 채우기<small>화면에 가득 차게</small></button>
-          <button type="button" class="chip sun" data-fit="whole" aria-pressed="false">사진 전체 보이기<small>안 잘려요 · 단체사진에 좋아요</small></button>
+          <button type="button" class="chip sun" data-fit="whole" aria-pressed="true">사진 전체 보이기<small>4:3 사진도 안 잘려요</small></button>
+          <button type="button" class="chip sun" data-fit="fill" aria-pressed="false">꽉 채우기<small>화면에 가득 차게</small></button>
         </div>
       </div>
     </div>
@@ -805,7 +805,7 @@ var BITRATE={high:{v:12000000,a:128000},normal:{v:5000000,a:128000},light:{v:200
 var TITLE_DUR=2.6, END_DUR=3.0;
 
 var state={
-  items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape", fit:"fill",
+  items:[], theme:THEMES[0], sec:3, secTouched:false, ratio:"landscape", fit:"whole", fitTouched:false,
   music:"vlog1", musicFile:null, musicBuffer:null, musicFileURL:null,
   clipAudio:"voice", musicVol:85,
   quality:"high", qualityTouched:false, videoCap:10,
@@ -866,7 +866,7 @@ function captureUndoSnapshot(){
   return {
     title:$("titleInput").value, ending:$("endingInput").value,
     themeId:state.theme.id, sec:state.sec, secTouched:state.secTouched,
-    ratio:state.ratio, fit:state.fit,
+    ratio:state.ratio, fit:state.fit, fitTouched:state.fitTouched,
     music:state.music, musicFile:state.musicFile||null,
     musicFileToken:musicFileToken(state.musicFile),
     clipAudio:state.clipAudio, musicVol:state.musicVol,
@@ -887,7 +887,7 @@ function captureUndoSnapshot(){
 function undoSnapshotKey(snap){
   return JSON.stringify({
     title:snap.title,ending:snap.ending,themeId:snap.themeId,
-    sec:snap.sec,secTouched:snap.secTouched,ratio:snap.ratio,fit:snap.fit,
+    sec:snap.sec,secTouched:snap.secTouched,ratio:snap.ratio,fit:snap.fit,fitTouched:snap.fitTouched,
     music:snap.music,musicFileToken:snap.musicFileToken,
     clipAudio:snap.clipAudio,musicVol:snap.musicVol,
     quality:snap.quality,qualityTouched:snap.qualityTouched,
@@ -1005,7 +1005,7 @@ function applyHistory(isRedo){
     }
   });
   state.sec=snap.sec; state.secTouched=snap.secTouched;
-  state.ratio=snap.ratio; state.fit=snap.fit;
+  state.ratio=snap.ratio; state.fit=snap.fit; state.fitTouched=!!snap.fitTouched;
   state.music=snap.music;
   state.musicFile=snap.musicFile; state.musicBuffer=null;
   state.musicFileURL=state.musicFile?URL.createObjectURL(state.musicFile):null;
@@ -1158,10 +1158,10 @@ function idbAllFiles(){
 }
 function draftSnapshot(){
   return {
-    v:1, savedAt:Date.now(), scrollY:window.scrollY||0,
+    v:2, savedAt:Date.now(), scrollY:window.scrollY||0,
     title:$("titleInput").value, ending:$("endingInput").value,
     themeId:state.theme.id, sec:state.sec, secTouched:state.secTouched,
-    ratio:state.ratio, fit:state.fit,
+    ratio:state.ratio, fit:state.fit, fitTouched:state.fitTouched,
     music:state.music,
     musicFileName:state.musicFile?state.musicFile.name:null,
     clipAudio:state.clipAudio, musicVol:state.musicVol,
@@ -1270,7 +1270,12 @@ function restoreDraft(){
     });
     state.sec=meta.sec||3; state.secTouched=!!meta.secTouched;
     state.ratio=meta.ratio||"landscape";
-    state.fit=meta.fit||"fill";
+    state.fitTouched=!!meta.fitTouched;
+    /* drafts from before the 4:3 fix: a landscape (16:9) work opens
+       with the whole photo showing, so nothing is cropped; portrait
+       and square works keep the fit they were saved with */
+    state.fit=(state.ratio==="landscape"&&!meta.fitTouched&&(meta.v||1)<2)
+      ?"whole":(meta.fit||(state.ratio==="landscape"?"whole":"fill"));
     state.music=meta.music||"vlog1";
     state.clipAudio=meta.clipAudio||"voice";
     state.musicVol=(typeof meta.musicVol==="number")?meta.musicVol:85;
@@ -1469,10 +1474,15 @@ chipGroup("secChips","data-sec","사진 시간 바꾸기",function(v){
   autoDefaults(); updateSummary(); drawStatic();
 });
 chipGroup("ratioChips","data-ratio","화면 모양 바꾸기",function(v){
-  state.ratio=v;autoDefaults();resizeCanvas();drawStatic();updateSummary();updateEditUI();
+  state.ratio=v;
+  if(!state.fitTouched){
+    state.fit=v==="landscape"?"whole":"fill";
+    setChips("fitChips","data-fit",state.fit);
+  }
+  autoDefaults();resizeCanvas();drawStatic();updateSummary();updateEditUI();
 });
 chipGroup("fitChips","data-fit","사진 보이기 바꾸기",function(v){
-  state.fit=v;
+  state.fit=v; state.fitTouched=true;
   if(state.items.length)state.previewMode="edit";
   drawStatic();updateEditUI();
 });
@@ -1800,7 +1810,7 @@ function startNewVideo(){
     c.setAttribute("aria-pressed",i===0?"true":"false");
   });
   state.sec=3; state.secTouched=false;
-  state.ratio="landscape"; state.fit="fill";
+  state.ratio="landscape"; state.fit="whole"; state.fitTouched=false;
   state.music="vlog1"; state.musicFile=null; state.musicBuffer=null;
   state.musicFileURL=null;
   state.clipAudio="voice"; state.musicVol=85;
@@ -2954,7 +2964,9 @@ function drawTitleScene(c,W,H,th,t,dur,isEnding){
   var pop=easeOut(clamp01(t/0.7));
   var fadeOut=clamp01((dur-t)/0.5);
   c.save();c.globalAlpha=Math.min(1,fadeOut+0.001);
-  var pics=state.items.slice(0,3);
+  /* the first card is the title alone, no photos peeking around it;
+     the ending card keeps its polaroids */
+  var pics=isEnding?state.items.slice(0,3):[];
   if(pics.length&&W>=H){
     /* a good step bigger than before, nudged outward/up so the
        larger polaroids peek further around the title panel
@@ -2984,8 +2996,31 @@ function drawTitleScene(c,W,H,th,t,dur,isEnding){
 
 function frameRect(W,H){
   var min=Math.min(W,H);
+  if(W>H){
+    /* 16:9 screen: keep the frame tall so a 4:3 photo, shown whole,
+       fills the height instead of shrinking inside wide margins */
+    var padX=min*0.055, padY=min*0.045, bottomL=min*0.105;
+    return {x:padX,y:padY,w:W-padX*2,h:H-padY-bottomL,
+            pad:padY,bottom:bottomL,min:min};
+  }
   var pad=min*0.075, bottom=min*0.13;
   return {x:pad,y:pad,w:W-pad*2,h:H-pad-bottom,pad:pad,bottom:bottom,min:min};
+}
+/* In a 16:9 screen with the whole photo showing, the white mount hugs
+   the photo itself (a 4:3 photo mounted in the middle of the theme
+   background) instead of stretching into a wide empty frame. */
+function hugMount(W,H){
+  return state.ratio==="landscape"&&state.fit==="whole";
+}
+function mountRectFor(it,index,prog,dur,sz,W,H){
+  var f=frameRect(W,H), min=f.min;
+  var mount={x:f.x-min*0.022,y:f.y-min*0.022,
+             w:f.w+min*0.044,h:f.h+min*0.044,min:min};
+  if(!hugMount(W,H)||!it)return mount;
+  var g=geomFor(it,index,prog,dur,sz,W,H);
+  if(g.dw<=0)return mount;
+  var m=g.border+min*0.022;
+  return {x:g.dx-m,y:g.dy-m,w:g.dw+m*2,h:g.dh+m*2,min:min};
 }
 function drawItemContent(c,W,H,th,scene,local){
   var it=scene.item, src;
@@ -3006,16 +3041,18 @@ function drawItemContent(c,W,H,th,scene,local){
   c.save();
   rr(c,f.x,f.y,f.w,f.h,rad);c.clip();
   if(!covers){
-    /* leftover space: the theme background continues inside the frame,
-       with a soft theme wash and dots so it reads as scrapbook paper */
-    drawBgCached(c,W,H,th);
-    c.fillStyle=hexA(th.main,0.10);
-    c.fillRect(f.x,f.y,f.w,f.h);
-    var sp=f.min*0.13, dotR=Math.max(1.5,f.min*0.0075), row=0;
-    c.fillStyle=hexA(th.main,0.16);
-    for(var yy=f.y+sp*0.55;yy<f.y+f.h;yy+=sp,row++){
-      for(var xx=f.x+sp*(row%2?0.95:0.5);xx<f.x+f.w;xx+=sp){
-        c.beginPath();c.arc(xx,yy,dotR,0,Math.PI*2);c.fill();
+    if(!hugMount(W,H)){
+      /* leftover space: the theme background continues inside the frame,
+         with a soft theme wash and dots so it reads as scrapbook paper */
+      drawBgCached(c,W,H,th);
+      c.fillStyle=hexA(th.main,0.10);
+      c.fillRect(f.x,f.y,f.w,f.h);
+      var sp=f.min*0.13, dotR=Math.max(1.5,f.min*0.0075), row=0;
+      c.fillStyle=hexA(th.main,0.16);
+      for(var yy=f.y+sp*0.55;yy<f.y+f.h;yy+=sp,row++){
+        for(var xx=f.x+sp*(row%2?0.95:0.5);xx<f.x+f.w;xx+=sp){
+          c.beginPath();c.arc(xx,yy,dotR,0,Math.PI*2);c.fill();
+        }
       }
     }
     /* white border + soft shadow, like a photo laid on the paper */
@@ -3072,7 +3109,9 @@ function drawCaption(c,W,H,th,scene,local){
 function drawItemScene(c,W,H,th,t,list,si,local,forEdit){
   drawBgCached(c,W,H,th);
   var f=frameRect(W,H), min=f.min, scene=list[si];
-  var mx=f.x-min*0.022,my=f.y-min*0.022,mw=f.w+min*0.044,mh=f.h+min*0.044;
+  var mount=mountRectFor(scene.item,scene.index,
+    clamp01(local/scene.dur),scene.dur,itemAspectSize(scene.item),W,H);
+  var mx=mount.x,my=mount.y,mw=mount.w,mh=mount.h;
   c.save();
   if(th.id==="cozy"){
     scallopFill(c,mx,my+min*0.014,mw,mh,min*0.03,"rgba(160,90,70,.20)");
@@ -3122,7 +3161,8 @@ function drawItemScene(c,W,H,th,t,list,si,local,forEdit){
     c.fillStyle=g;c.fillRect(0,0,W,H);c.restore();
   }
 
-  drawFrameDeco(c,f,th,min);
+  drawFrameDeco(c,{x:mount.x+min*0.022,y:mount.y+min*0.022,
+    w:mount.w-min*0.044,h:mount.h-min*0.044},th,min);
   drawCaption(c,W,H,th,scene,local);
 
   /* bottom strip */
@@ -3182,8 +3222,15 @@ function drawFrame(t){
 }
 /* corner grips on the preview frame: drag one to resize the photo.
    Only drawn for the static edit preview, never into the video. */
+function editFrameRect(){
+  var it=editItem();
+  if(!it||!hugMount(canvas.width,canvas.height))
+    return frameRect(canvas.width,canvas.height);
+  return mountRectFor(it,editIndex(),0.5,itemDur(it),
+    itemAspectSize(it),canvas.width,canvas.height);
+}
 function drawEditHandles(){
-  var f=frameRect(canvas.width,canvas.height);
+  var f=editFrameRect();
   var rad=Math.min(f.w,f.h)*0.035, grip=Math.max(13,f.min*0.027);
   ctx.save();
   ctx.strokeStyle="rgba(255,95,150,.55)";
@@ -3430,7 +3477,7 @@ var editPointers=new Map(), editDrag=null, editPinch=null, editHandle=null;
 /* which frame corner (if any) is under this point — generous 46px target */
 function cornerAt(clientX,clientY){
   var p=canvasPoint(clientX,clientY);
-  var f=frameRect(canvas.width,canvas.height);
+  var f=editFrameRect();
   var tol=46*p.scaleX, corners=[
     {x:f.x,y:f.y,cur:"nwse-resize"},{x:f.x+f.w,y:f.y,cur:"nesw-resize"},
     {x:f.x,y:f.y+f.h,cur:"nesw-resize"},{x:f.x+f.w,y:f.y+f.h,cur:"nwse-resize"}];
